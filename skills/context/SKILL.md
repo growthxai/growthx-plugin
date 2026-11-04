@@ -17,13 +17,9 @@ Read the `growthx` skill's rules first. A foundation document steers every artic
 
 ## Change
 
-**Today.** A foundation document changes whole: `update_context_company_overview`, `update_context_product_features`, `update_context_ecosystem_map`, `update_context_ideal_customer_profile` replace the document. Read it first, change only the part the person asked for, keep the rest word for word, preview, show the person what changes, and confirm on their yes. Personas: `create_context_persona`, `update_context_persona`, `delete_context_persona`. Competitors: `create_context_competitor` with its domain, `update_context_competitor`, `archive_context_competitor` and `restore_context_competitor`. `run_context_agent` regenerates a Context document; follow its run handle.
+Pick the route by the size of the change:
 
-If a tool named in this paragraph isn't in your tool list yet, use the one above it or send the person to the Context screen in GrowthX.
-
-**Arriving with the Context phase.** These replace whole-document writes when they appear in your tool list:
-
-- Section by section: `show_document` on a Context document returns its section map; `show_document` with `section:` returns one section; `edit_document` changes one passage and previews which sections change:
+- One section of a foundation document, a persona description or a competitor brief: the document tools. `show_document` on a Context document (its `document_id` comes with every read) returns the section map, and with `section:` one section. `edit_document` changes one passage and previews which sections change:
 
   ```
   Preview, nothing changed.
@@ -31,14 +27,21 @@ If a tool named in this paragraph isn't in your tool list yet, use the one above
   This changes what steers every article. Call again with confirm: true to apply.
   ```
 
-  Say which sections change and wait for a yes before `confirm: true`. Use `update_context_*` only to create or replace a whole document.
+  Say which sections change and wait for a yes before `confirm: true`. A persona or competitor description changes without the wait; a foundation document never does.
 
-- The Context folder, for a review or a change across several documents: `check_out_context` checks out `<workspace>-context/` (foundation documents, `personas/`, `competitors.md`, competitor briefs on request through `competitor_ids`). Save its whole JSON result to `<folder>/.growthx/checkout.json` and run `node "${CLAUDE_PLUGIN_ROOT}/skills/write/scripts/growthx-pull.mjs" <folder> --tool check_out_context`. Grep across personas, diff two competitor briefs, edit in place. Context files are not checked in after each edit: show the person what changed, then check in one file with `node "${CLAUDE_PLUGIN_ROOT}/skills/write/scripts/growthx-checkin.mjs" <folder> <file>`. A foundation document answers a preview (exit 13) naming the sections that would change; check it in again with `--confirm` only after the person agrees. An expired link (exit 10) renews one document through `check_out_document` with the saved `base_version`, as the script's message says.
-- Competitor suggestions: `list_context_competitors` with stage `suggested`; accept one with `create_context_competitor` and its domain, dismiss one with `archive_context_competitor`.
-- Knowledge writes, calibration sample notes (`create_writing_calibration_sample_note`) and run handles on `run_context_agent` and `run_workspace_setup`.
+- A review, or a change across several documents: check out the Context folder. `check_out_context` checks out `<workspace>-context/` (foundation documents, `personas/`, `competitors.md`, competitor briefs on request through `competitor_ids`). Save its whole JSON result to `<folder>/.growthx/checkout.json` and run `node "${CLAUDE_PLUGIN_ROOT}/skills/write/scripts/growthx-pull.mjs" <folder> --tool check_out_context`. Grep across personas, diff two competitor briefs, edit in place. Context files are not checked in after each edit: show the person what changed, then check in one file with `node "${CLAUDE_PLUGIN_ROOT}/skills/write/scripts/growthx-checkin.mjs" <folder> <file>` only after they agree. A foundation document answers a preview (exit 13) naming the sections that would change; show it, and check in again with `--confirm` only after the person agrees. An expired link (exit 10) renews one document through `check_out_document` with the saved `base_version`, as the script's message says.
+
+- A whole document, to create or replace it: `update_context_company_overview`, `update_context_product_features`, `update_context_ecosystem_map`, `update_context_ideal_customer_profile`. Read it first, keep what the person did not ask to change word for word, preview, and confirm on their yes.
+
+- Personas: `create_context_persona`, `update_context_persona`, `delete_context_persona`.
+- Competitors: `create_context_competitor` with its domain, `update_context_competitor`, `archive_context_competitor` and `restore_context_competitor`. Suggestions: `list_context_competitors` with stage `suggested`; accept one with `create_context_competitor` and its domain, dismiss one with `archive_context_competitor`.
+- Regenerate: `run_context_agent` regenerates a Context document and `run_workspace_setup` runs the whole foundation setup; follow the run handle each returns.
+- Calibration samples: `create_writing_calibration_sample_note` leaves a note on a sample the person is reviewing.
+- Knowledge (GrowthX staff only): `add_knowledge_entry` files a new entry and `update_knowledge_entry` changes one by its entry id.
+- Voice: the Voice Brief and its learned observations are edited in GrowthX, not through a tool. Give the person the `voice_brief_app_url` that `show_context_writing_guidelines` returns.
 
 ## Review a Context
 
-For "review our Context": read each foundation document (its section map once section reads arrive), list personas, competitors and suggestions, and propose the three changes most worth making, each with the section it touches. Make none until the person picks.
+For "review our Context": read each foundation document (its section map first), list personas, competitors and suggestions, and propose the three changes most worth making, each with the section it touches. Make none until the person picks.
 
 End with the Context screen's link: "Open it in GrowthX: <app_url>".
