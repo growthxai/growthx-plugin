@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "growthx": {
+      "type": "http",
+      "url": "https://os.growthx.ai/mcp"
+    }
+  }
+}

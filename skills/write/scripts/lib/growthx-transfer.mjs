@@ -1,0 +1,899 @@
+// Moves a checked-out GrowthX folder between GrowthX and the local disk: downloads the files a
+// check-out lists, and checks editable files back in through their signed upload links.
+//
+// The script holds no MCP credentials. MCP stays the only way in: the skill calls the check-out
+// tool, saves its JSON result to .growthx/checkout.json, and runs `growthx-pull`. When an upload
+// link has expired the script writes .growthx/renew.json and exits with EXIT.RENEW, so the skill
+// can renew the link through the same tool and run the check-in again.
+//
+// No dependencies beyond Node 18 (global fetch).
+
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const EXIT = Object.freeze({
+  OK: 0,
+  ERROR: 1,
+  RENEW: 10, // the upload link expired; .growthx/renew.json says what to renew
+  HELD: 11, // a merged copy waits in .growthx/merged/; uploads of that file are held
+  RENEWAL_FAILED: 12, // the renewed link expired too; the person reads the frame 3 sentence
+  PREVIEW: 13, // the upload answered a preview; nothing changed until --confirm
+});
+
+const META_DIR = ".growthx";
+const HOST = "os.growthx.ai";
+const UPLOAD_WAIT_MS = 110_000; // a save made during an upload waits for it (hook timeout is 120 s)
+const STALE_LOCK_MS = 10 * 60_000;
+const REQUEST_TIMEOUT_MS = 90_000;
+const DOCUMENT_CHANGED_RETRIES = 3;
+
+const SCRIPTS_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
+
+// What each check-out tool checks out, and the argument that names its record.
+const CHECK_OUT_TOOLS = {
+  check_out_page_brief: {
+    recordType: "PageBrief",
+    idArgument: "page_brief_id",
+    noun: "the brief",
+  },
+  check_out_document: {
+    recordType: "Editor::Document",
+    idArgument: "document_id",
+    noun: "the document",
+  },
+  check_out_context: {
+    recordType: "Workspace",
+    idArgument: "workspace",
+    noun: "the Context",
+  },
+};
+
+export const sha256 = (bytes) =>
+  createHash("sha256").update(bytes).digest("hex");
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function metaPaths(dir) {
+  const meta = path.join(dir, META_DIR);
+  return {
+    meta,
+    state: path.join(meta, "state.json"),
+    renew: path.join(meta, "renew.json"),
+    checkout: path.join(meta, "checkout.json"),
+    locks: path.join(meta, "locks"),
+    merged: (rel) => path.join(meta, "merged", rel),
+  };
+}
+
+function scriptCommand(name, ...args) {
+  return ["node", JSON.stringify(path.join(SCRIPTS_DIR, name)), ...args].join(
+    " ",
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Files, JSON and locks
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+function writeJsonAtomic(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(tmp, file);
+}
+
+function writeFileAtomic(file, bytes) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, bytes);
+  fs.renameSync(tmp, file);
+}
+
+function readBytes(file) {
+  try {
+    return fs.readFileSync(file);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+// Resolves a manifest path inside the folder, refusing one that would land outside it.
+function insideFolder(dir, rel) {
+  const root = path.resolve(dir);
+  const target = path.resolve(root, rel);
+  if (!target.startsWith(root + path.sep))
+    throw new Error(`Refusing path outside the folder: ${rel}`);
+  return target;
+}
+
+export function readState(dir) {
+  const file = metaPaths(dir).state;
+  if (!fs.existsSync(file)) {
+    throw new Error(
+      `${dir} has no ${META_DIR}/state.json. Check the record out first.`,
+    );
+  }
+  return readJson(file);
+}
+
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+function lockIsStale(lockFile, staleMs) {
+  try {
+    const stat = fs.statSync(lockFile);
+    const age = Date.now() - stat.mtimeMs;
+    if (age > staleMs) return true;
+    const { pid } = readJson(lockFile);
+    return Number.isInteger(pid) && !pidAlive(pid);
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    // A lock file caught mid-write has no JSON yet; treat it as live for a few seconds.
+    try {
+      return Date.now() - fs.statSync(lockFile).mtimeMs > 5_000;
+    } catch {
+      return false;
+    }
+  }
+}
+
+async function withLock(lockFile, { waitMs, staleMs = STALE_LOCK_MS }, fn) {
+  fs.mkdirSync(path.dirname(lockFile), { recursive: true });
+  const started = Date.now();
+  for (;;) {
+    try {
+      const fd = fs.openSync(lockFile, "wx");
+      fs.writeSync(
+        fd,
+        JSON.stringify({ pid: process.pid, at: new Date().toISOString() }),
+      );
+      fs.closeSync(fd);
+      break;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+    if (lockIsStale(lockFile, staleMs)) {
+      fs.rmSync(lockFile, { force: true });
+      continue;
+    }
+    if (Date.now() - started > waitMs) return { acquired: false };
+    await sleep(100);
+  }
+  try {
+    return { acquired: true, value: await fn() };
+  } finally {
+    fs.rmSync(lockFile, { force: true });
+  }
+}
+
+// Read-modify-write of state.json under a short lock, so two files checked in at once
+// don't drop each other's links.
+async function updateState(dir, mutate) {
+  const { locks, state } = metaPaths(dir);
+  const result = await withLock(
+    path.join(locks, "state.lock"),
+    { waitMs: 15_000, staleMs: 60_000 },
+    () => {
+      const current = readJson(state);
+      mutate(current);
+      writeJsonAtomic(state, current);
+      return current;
+    },
+  );
+  if (!result.acquired)
+    throw new Error(`Timed out waiting to update ${META_DIR}/state.json.`);
+  return result.value;
+}
+
+// ---------------------------------------------------------------------------------------------
+// HTTP
+
+class Unreachable extends Error {}
+
+export function unreachableMessage(error) {
+  const cause =
+    error?.cause?.code ||
+    error?.cause?.message ||
+    error?.message ||
+    String(error);
+  return (
+    `Couldn't reach GrowthX (${HOST}): ${cause}. ` +
+    `This environment needs network access to ${HOST}: in Claude Code on the web, allow it in the ` +
+    `environment's network access setting; in the Claude app, the organization's code execution ` +
+    `network setting must allow it.`
+  );
+}
+
+async function request(url, init = {}) {
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw new Unreachable(unreachableMessage(error));
+  }
+}
+
+async function readBody(response) {
+  const text = await response.text();
+  try {
+    return { json: JSON.parse(text), text };
+  } catch {
+    return { json: null, text };
+  }
+}
+
+// Accepts {error: {code, message}}, {code, message} and {error: "code", message}.
+function errorOf(body) {
+  const json = body.json || {};
+  const nested = typeof json.error === "object" && json.error ? json.error : {};
+  return {
+    code:
+      nested.code ||
+      json.code ||
+      (typeof json.error === "string" ? json.error : null),
+    message: nested.message || json.message || body.text?.trim() || null,
+  };
+}
+
+// Frame 3's text without the long "Next upload link" line, which state.json keeps instead.
+function responseText(json) {
+  const text = json?.text || json?.message || "";
+  return text
+    .split("\n")
+    .filter((line) => !/^Next upload link:/i.test(line.trim()))
+    .join("\n")
+    .trim();
+}
+
+function withConfirm(url) {
+  return `${url}${url.includes("?") ? "&" : "?"}confirm=true`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Manifest
+
+function manifestEntries(manifest) {
+  if (Array.isArray(manifest.files)) {
+    return manifest.files.map((entry) =>
+      entry.path === "article.md" && !entry.upload_url && manifest.upload_url
+        ? { ...entry, upload_url: manifest.upload_url }
+        : entry,
+    );
+  }
+  if (manifest.url) return [manifest]; // one document's entry, from check_out_document
+  throw new Error(
+    "The check-out result has no files. Save the check-out tool's whole JSON result.",
+  );
+}
+
+function recordIdOf(manifest) {
+  return (
+    manifest.record_id ||
+    manifest.page_brief_id ||
+    manifest.document_id ||
+    manifest.workspace ||
+    manifest.id ||
+    null
+  );
+}
+
+const isEditable = (entry) => Boolean(entry.upload_url || entry.base_version);
+
+// Which tool renews an editable file's link: a Context folder's files renew one document at a time.
+function renewalFor(entry, state) {
+  if (entry.document_id && state.tool !== "check_out_document") {
+    return {
+      tool: "check_out_document",
+      record_type: "Editor::Document",
+      record_id: entry.document_id,
+    };
+  }
+  return {
+    tool: state.tool,
+    record_type: state.record_type,
+    record_id: state.record_id,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pull
+
+// Downloads every file the check-out lists that the folder doesn't already hold at that hash, and
+// records each file's hash, size, base and links in state.json. A file edited locally since the
+// last pull is kept, and so are its base and link, because the edit was made against that base.
+export async function pull(dir, options = {}) {
+  const paths = metaPaths(dir);
+  const manifestFile = options.manifest || paths.checkout;
+  if (!fs.existsSync(manifestFile)) {
+    throw new Error(
+      `No check-out result at ${manifestFile}. Save the check-out tool's JSON result there first.`,
+    );
+  }
+  const manifest = readJson(manifestFile);
+  if (options.renew) return renewLinks(dir, manifest, manifestFile);
+
+  const previous = fs.existsSync(paths.state) ? readJson(paths.state) : null;
+  const tool = options.tool || manifest.tool || previous?.tool;
+  if (!CHECK_OUT_TOOLS[tool]) {
+    throw new Error(
+      `Pass --tool with the check-out tool that made this result (${Object.keys(CHECK_OUT_TOOLS).join(", ")}).`,
+    );
+  }
+  const state = previous || { version: 1, files: {} };
+  Object.assign(state, {
+    tool,
+    record_type: CHECK_OUT_TOOLS[tool].recordType,
+    record_id:
+      options.recordId || recordIdOf(manifest) || previous?.record_id || null,
+    workspace: manifest.workspace || previous?.workspace || null,
+    app_url: manifest.app_url || previous?.app_url || null,
+  });
+
+  const report = { downloaded: [], unchanged: [], kept: [], failed: [] };
+  for (const entry of manifestEntries(manifest)) {
+    const rel = entry.path || options.path || "document.md";
+    let target;
+    try {
+      target = insideFolder(dir, rel);
+    } catch (error) {
+      report.failed.push(`${rel}: ${error.message}`);
+      continue;
+    }
+    const known = state.files[rel];
+    const local = readBytes(target);
+    const localSha = local && sha256(local);
+
+    if (
+      local &&
+      localSha !== entry.sha256 &&
+      (!known || localSha !== known.sha256)
+    ) {
+      // Edited here since the last pull (or never pulled): never overwrite it.
+      const changedThere = known && known.manifest_sha256 !== entry.sha256;
+      report.kept.push(
+        isEditable(entry)
+          ? `${rel} has edits that aren't checked in${changedThere ? " and changed in GrowthX too" : ""}; kept it. Check it in, then pull again.`
+          : `${rel} was edited here; kept your copy (edits to it stay local).`,
+      );
+      continue;
+    }
+
+    let bytes = local;
+    if (!local || localSha !== entry.sha256) {
+      try {
+        bytes = await download(entry, rel);
+      } catch (error) {
+        if (error instanceof Unreachable) throw error;
+        report.failed.push(`${rel}: ${error.message}`);
+        continue;
+      }
+      writeFileAtomic(target, bytes);
+      report.downloaded.push(rel);
+    } else {
+      report.unchanged.push(rel);
+    }
+
+    const record = {
+      sha256: sha256(bytes),
+      bytes: bytes.length,
+      manifest_sha256: entry.sha256,
+      url: entry.url,
+      pulled_at: new Date().toISOString(),
+    };
+    if (isEditable(entry)) {
+      Object.assign(record, {
+        document_id: entry.document_id ?? known?.document_id,
+        content_hash: entry.content_hash,
+        base_version: entry.base_version,
+        upload_url: entry.upload_url || null,
+        checked_in_sha256: record.sha256,
+        renewal: renewalFor(entry, state),
+      });
+    }
+    state.files[rel] = record;
+  }
+
+  state.last_pull = new Date().toISOString();
+  writeJsonAtomic(paths.state, state);
+  fs.rmSync(manifestFile, { force: true }); // its links live in state.json now
+
+  const lines = [
+    `Pulled ${report.downloaded.length + report.unchanged.length} files (${report.downloaded.length} downloaded, ${report.unchanged.length} already current).`,
+    ...report.kept,
+    ...report.failed.map((line) => `Couldn't download ${line}`),
+  ];
+  return {
+    code: report.failed.length ? EXIT.ERROR : EXIT.OK,
+    message: lines.join("\n"),
+    report,
+  };
+}
+
+async function download(entry, rel) {
+  let last;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const response = await request(entry.url);
+    if (response.status === 404) {
+      throw new Error(
+        "the link has expired or access to it was removed; check out again",
+      );
+    }
+    if (!response.ok) throw new Error(`GrowthX answered ${response.status}`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    // An editable file downloads from its frozen base, so it must match its hash exactly.
+    // Other files render live, so they may differ, and state.json records what arrived.
+    if (!isEditable(entry) || sha256(bytes) === entry.sha256) return bytes;
+    last = new Error(
+      `downloaded bytes don't match the check-out's sha256 for ${rel}`,
+    );
+  }
+  throw last;
+}
+
+// After a 410: the skill renewed through the check-out tool with the saved base. Take the new
+// upload link for the expired file only; the local file is kept and nothing is downloaded.
+function renewLinks(dir, manifest, manifestFile) {
+  const paths = metaPaths(dir);
+  if (!fs.existsSync(paths.renew)) {
+    throw new Error(
+      `No ${META_DIR}/renew.json: there is no expired link to renew.`,
+    );
+  }
+  const renewal = readJson(paths.renew);
+  const entries = manifestEntries(manifest);
+  const entry =
+    entries.find((e) => e.path === renewal.path) ||
+    (entries.length === 1 ? entries[0] : null);
+  if (!entry?.upload_url) {
+    throw new Error(
+      `The renewal result has no upload link for ${renewal.path}.`,
+    );
+  }
+  if (
+    entry.base_version &&
+    String(entry.base_version) !== String(renewal.base_version)
+  ) {
+    throw new Error(
+      `The renewal came back on base ${entry.base_version}, not ${renewal.base_version}. ` +
+        `Call ${renewal.tool} again with base_version_id: "${renewal.base_version}".`,
+    );
+  }
+  const state = readState(dir);
+  const file = state.files[renewal.path];
+  Object.assign(file, {
+    upload_url: entry.upload_url,
+    url: entry.url || file.url,
+    renewed: true,
+  });
+  writeJsonAtomic(paths.state, state);
+  fs.rmSync(paths.renew, { force: true });
+  fs.rmSync(manifestFile, { force: true });
+  return {
+    code: EXIT.OK,
+    message: `Renewed the upload link for ${renewal.path}.`,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Check-in
+
+const SEVERITY = [
+  EXIT.OK,
+  EXIT.PREVIEW,
+  EXIT.HELD,
+  EXIT.RENEW,
+  EXIT.ERROR,
+  EXIT.RENEWAL_FAILED,
+];
+
+// Checks in the named files, or every editable file whose bytes differ from what GrowthX last
+// accepted. One upload in flight per file: a call for a file already uploading waits for it,
+// then uploads against the base that upload returned.
+export async function checkIn(dir, options = {}) {
+  const state = readState(dir);
+  const targets = options.paths?.length
+    ? options.paths
+    : Object.keys(state.files).filter(
+        (rel) => state.files[rel].upload_url || state.files[rel].pending_merge,
+      );
+  const results = [];
+  for (const rel of targets)
+    results.push({ path: rel, ...(await checkInFile(dir, rel, options)) });
+  const code = results.reduce(
+    (worst, r) =>
+      SEVERITY.indexOf(r.code) > SEVERITY.indexOf(worst) ? r.code : worst,
+    EXIT.OK,
+  );
+  const spoken = results.filter((r) => !r.quiet);
+  const message = spoken.length
+    ? spoken.map((r) => r.message).join("\n")
+    : "Nothing to check in.";
+  return { code, message, results, quiet: spoken.length === 0 };
+}
+
+export async function checkInFile(dir, rel, options = {}) {
+  const paths = metaPaths(dir);
+  const lockFile = path.join(
+    paths.locks,
+    `${rel.replace(/[\\/]/g, "__")}.lock`,
+  );
+  const locked = await withLock(
+    lockFile,
+    { waitMs: options.waitMs ?? UPLOAD_WAIT_MS },
+    () => uploadUnderLock(dir, rel, options),
+  );
+  if (!locked.acquired) {
+    return {
+      code: EXIT.ERROR,
+      message: `${rel}: another check-in is still running; it will be checked in on the next turn.`,
+    };
+  }
+  return locked.value;
+}
+
+async function uploadUnderLock(dir, rel, options) {
+  const paths = metaPaths(dir);
+  const file = readState(dir).files[rel];
+  if (!file || (!file.upload_url && !file.pending_merge)) {
+    return {
+      code: EXIT.OK,
+      quiet: true,
+      message: `${rel} is read-only here; edits to it stay local.`,
+    };
+  }
+
+  if (file.pending_merge) {
+    // An earlier merged answer whose text didn't arrive: finish it before anything uploads.
+    try {
+      return await finishMerge(dir, rel, file.pending_merge);
+    } catch (error) {
+      if (error instanceof Unreachable) return unreachable(dir, rel, error);
+      return {
+        code: EXIT.HELD,
+        message: `The merged article for ${rel} still couldn't be downloaded (${error.message}); uploads of ${rel} wait until it is.`,
+      };
+    }
+  }
+
+  if (fs.existsSync(paths.merged(rel))) return held(dir, rel);
+  if (fs.existsSync(paths.renew) && readJson(paths.renew).path === rel)
+    return renewalNeeded(dir, rel, readJson(paths.renew));
+
+  const bytes = readBytes(insideFolder(dir, rel));
+  if (!bytes)
+    return {
+      code: EXIT.ERROR,
+      message: `${rel} is missing from the folder; nothing was checked in.`,
+    };
+  const sent = sha256(bytes);
+  if (sent === file.checked_in_sha256)
+    return {
+      code: EXIT.OK,
+      quiet: true,
+      message: `${rel}: nothing new to check in.`,
+    };
+
+  const url = options.confirm ? withConfirm(file.upload_url) : file.upload_url;
+  for (let attempt = 1; ; attempt += 1) {
+    let response;
+    try {
+      response = await request(url, {
+        method: "PUT",
+        headers: { "Content-Type": "text/markdown; charset=utf-8" },
+        body: bytes,
+      });
+    } catch (error) {
+      if (error instanceof Unreachable) return unreachable(dir, rel, error);
+      throw error;
+    }
+    const body = await readBody(response);
+
+    if (response.ok) {
+      if (body.json?.preview) {
+        return {
+          code: EXIT.PREVIEW,
+          message: `${responseText(body.json)}\nNothing changed. Once the person agrees, check ${rel} in again with --confirm.`,
+        };
+      }
+      return applied(dir, rel, bytes, sent, body.json || {});
+    }
+    if (response.status === 410) return expired(dir, rel, file);
+
+    const { code, message } = errorOf(body);
+    // Another writer committed while this upload was applied: the same upload splices
+    // against the new head.
+    if (
+      response.status === 409 &&
+      code === "document_changed" &&
+      attempt < DOCUMENT_CHANGED_RETRIES
+    )
+      continue;
+
+    await updateState(dir, (s) => {
+      s.last_check_in = {
+        path: rel,
+        at: new Date().toISOString(),
+        outcome: code || `http_${response.status}`,
+      };
+    });
+    return {
+      code: EXIT.ERROR,
+      message: `${rel} wasn't checked in (${code || `HTTP ${response.status}`}): ${message || "GrowthX refused the upload."}`,
+      error_code: code,
+    };
+  }
+}
+
+async function applied(dir, rel, bytes, sent, json) {
+  const text = responseText(json) || "Checked in.";
+  const next = { upload_url: json.upload_url, base_version: json.base_version };
+  const mergedUrl = json.merged ? json.merged_url || json.article_url : null;
+
+  if (json.merged && mergedUrl) {
+    const pending = { merged_url: mergedUrl, ...next, sent_sha256: sent, text };
+    try {
+      return await finishMerge(dir, rel, pending);
+    } catch (error) {
+      // Keep the old base until the merged text is here: uploading the local file against
+      // the merged base without GrowthX's sections would send their old text back as Claude's.
+      await updateState(dir, (s) => {
+        s.files[rel].pending_merge = pending;
+        s.last_check_in = {
+          path: rel,
+          at: new Date().toISOString(),
+          outcome: "merged_pending",
+        };
+      });
+      return {
+        code: EXIT.HELD,
+        message: `${text}\nThe merged article couldn't be downloaded (${error.message}). Run the check-in again to finish; uploads of ${rel} wait until it does.`,
+      };
+    }
+  }
+
+  await updateState(dir, (s) => {
+    Object.assign(s.files[rel], {
+      ...next,
+      sha256: sent,
+      bytes: bytes.length,
+      checked_in_sha256: sent,
+      renewed: false,
+    });
+    s.last_check_in = {
+      path: rel,
+      at: new Date().toISOString(),
+      outcome: "applied",
+      text,
+    };
+  });
+  return { code: EXIT.OK, message: text };
+}
+
+// A merged answer: GrowthX kept sections changed there since the base. If the local file is
+// still what was sent, it becomes the merged text. If it changed during the upload, it is left
+// alone, the merged text goes to .growthx/merged/<path>, and uploads of the file are held.
+// Either way the new link and base are saved together, after the merged text is on disk.
+async function finishMerge(dir, rel, pending) {
+  const paths = metaPaths(dir);
+  const response = await request(pending.merged_url);
+  if (!response.ok) throw new Error(`GrowthX answered ${response.status}`);
+  const merged = Buffer.from(await response.arrayBuffer());
+  const mergedSha = sha256(merged);
+  const target = insideFolder(dir, rel);
+  const current = readBytes(target);
+  const unchanged = current && sha256(current) === pending.sent_sha256;
+
+  if (unchanged) writeFileAtomic(target, merged);
+  else writeFileAtomic(paths.merged(rel), merged);
+
+  await updateState(dir, (s) => {
+    const file = s.files[rel];
+    Object.assign(file, {
+      upload_url: pending.upload_url,
+      base_version: pending.base_version,
+      checked_in_sha256: mergedSha,
+      renewed: false,
+    });
+    if (unchanged)
+      Object.assign(file, { sha256: mergedSha, bytes: merged.length });
+    delete file.pending_merge;
+    s.last_check_in = {
+      path: rel,
+      at: new Date().toISOString(),
+      outcome: unchanged ? "merged" : "merged_held",
+      text: pending.text,
+    };
+  });
+
+  if (unchanged) {
+    return {
+      code: EXIT.OK,
+      message: `${pending.text}\n${rel} now holds the merged text, with GrowthX's sections kept. Read it again before the next edit.`,
+    };
+  }
+  return {
+    code: EXIT.HELD,
+    message: `${pending.text}\n${heldMessage(dir, rel)}`,
+  };
+}
+
+function heldMessage(dir, rel) {
+  const merged = path.join(dir, META_DIR, "merged", rel);
+  return (
+    `${rel} changed while it was uploading, so it was left as it is. GrowthX's merged version is in ${merged}. ` +
+    `Carry the GrowthX sections from it into ${rel}, delete ${merged}, and check ${rel} in again: ` +
+    scriptCommand(
+      "growthx-checkin.mjs",
+      JSON.stringify(dir),
+      JSON.stringify(rel),
+    )
+  );
+}
+
+function held(dir, rel) {
+  return {
+    code: EXIT.HELD,
+    message: `Uploads of ${rel} are on hold. ${heldMessage(dir, rel)}`,
+  };
+}
+
+async function expired(dir, rel, file) {
+  const state = readState(dir);
+  const renewal = file.renewal || renewalFor(file, state);
+  if (file.renewed) {
+    await updateState(dir, (s) => {
+      s.last_check_in = {
+        path: rel,
+        at: new Date().toISOString(),
+        outcome: "renewal_failed",
+      };
+    });
+    return {
+      code: EXIT.RENEWAL_FAILED,
+      message: expiredSentence(renewal.tool, rel),
+    };
+  }
+  const handoff = {
+    record_type: renewal.record_type,
+    record_id: renewal.record_id,
+    path: rel,
+    base_version: file.base_version,
+    tool: renewal.tool,
+  };
+  writeJsonAtomic(metaPaths(dir).renew, handoff);
+  await updateState(dir, (s) => {
+    s.last_check_in = {
+      path: rel,
+      at: new Date().toISOString(),
+      outcome: "expired",
+    };
+  });
+  return renewalNeeded(dir, rel, handoff);
+}
+
+// Frame 3's expired sentence: what the person reads only when the renewal itself fails.
+export function expiredSentence(tool, rel) {
+  const noun = CHECK_OUT_TOOLS[tool]?.noun || "the record";
+  return `This upload link has expired. Check ${noun} out again with ${tool}; ${rel} in your folder is kept.`;
+}
+
+function renewalNeeded(dir, rel, handoff) {
+  const idArgument = CHECK_OUT_TOOLS[handoff.tool]?.idArgument || "id";
+  const checkout = path.join(dir, META_DIR, "checkout.json");
+  return {
+    code: EXIT.RENEW,
+    message:
+      `The upload link for ${rel} has expired. Renew it without asking the person: call ${handoff.tool} with ` +
+      `${idArgument}: "${handoff.record_id}" and base_version_id: "${handoff.base_version}", save its whole JSON result to ${checkout}, ` +
+      `run ${scriptCommand("growthx-pull.mjs", JSON.stringify(dir), "--renew")}, then ` +
+      `${scriptCommand("growthx-checkin.mjs", JSON.stringify(dir), JSON.stringify(rel))}. ` +
+      `If the renewal fails, tell the person: "${expiredSentence(handoff.tool, rel)}"`,
+  };
+}
+
+async function unreachable(dir, rel, error) {
+  try {
+    await updateState(dir, (s) => {
+      s.last_check_in = {
+        path: rel,
+        at: new Date().toISOString(),
+        outcome: "unreachable",
+      };
+    });
+  } catch {
+    // state.json stays as it was; the next check-in compares hashes anyway
+  }
+  return {
+    code: EXIT.ERROR,
+    message: `${rel} wasn't checked in. ${error.message} It will be checked in on the next turn.`,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The PostToolUse hook: after Claude edits or writes an article.md inside a checked-out folder,
+// check it in and tell Claude what happened.
+
+export async function runHook(input, options = {}) {
+  const filePath = input?.tool_input?.file_path;
+  if (!filePath || path.basename(filePath) !== "article.md") return null;
+  const dir = path.dirname(path.resolve(input.cwd || ".", filePath));
+  if (!fs.existsSync(metaPaths(dir).state)) return null;
+
+  let result;
+  try {
+    result = await checkIn(dir, { ...options, paths: ["article.md"] });
+  } catch (error) {
+    result = {
+      code: EXIT.ERROR,
+      message: `article.md wasn't checked in: ${error.message} Check it in on the next turn.`,
+    };
+  }
+  if (result.quiet) return null;
+
+  const output = {
+    hookSpecificOutput: {
+      hookEventName: "PostToolUse",
+      additionalContext: `GrowthX check-in of ${path.join(dir, "article.md")}:\n${result.message}`,
+    },
+  };
+  if (result.code === EXIT.OK)
+    output.systemMessage = `GrowthX: ${result.message.split("\n")[0]}`;
+  return { output, code: result.code };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Command line
+
+export function parseArgs(argv) {
+  const positional = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (!arg.startsWith("--")) {
+      positional.push(arg);
+      continue;
+    }
+    const [key, inline] = arg.slice(2).split("=", 2);
+    if (inline !== undefined) flags[key] = inline;
+    else if (
+      argv[i + 1] &&
+      !argv[i + 1].startsWith("--") &&
+      ["tool", "record-id", "manifest", "path"].includes(key)
+    ) {
+      flags[key] = argv[(i += 1)];
+    } else flags[key] = true;
+  }
+  return { positional, flags };
+}
+
+export async function main(run) {
+  try {
+    const { code, message } = await run();
+    if (message)
+      (code === EXIT.OK ? process.stdout : process.stderr).write(
+        `${message}\n`,
+      );
+    process.exitCode = code;
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`);
+    process.exitCode = EXIT.ERROR;
+  }
+}

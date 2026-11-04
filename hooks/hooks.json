@@ -1,0 +1,17 @@
+{
+  "description": "After Claude edits or writes article.md in a checked-out brief folder, check it in to GrowthX.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/write/scripts/growthx-hook.mjs\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
