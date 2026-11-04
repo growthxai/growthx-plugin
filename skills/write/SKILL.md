@@ -39,7 +39,7 @@ In Claude Code a brief checks out as a folder:
   research/                   00-drafting.md (the research report), then one file per follow-up
   context/                    company-overview.md, product-features.md, competitors.md, personas/
   writing/                    guidelines.md, trusted-facts.md, voice-samples.md
-  knowledge/                  filled on request
+  knowledge/                  filled on request (GrowthX staff only)
   .growthx/state.json         record, hash and base per file, upload link, last check-in
 ```
 
@@ -47,7 +47,7 @@ In Claude Code a brief checks out as a folder:
 
 ### Check out
 
-1. Call `check_out_page_brief` with `page_brief_id`. Add `add: ["knowledge:<entry_id>", "persona:<id>", "competitor:<id>", "context:ecosystem_map", "context:ideal_customer_profile"]` for files the work needs beyond the default ten.
+1. Call `check_out_page_brief` with `page_brief_id`. Add `add: ["persona:<id>", "competitor:<id>", "context:ecosystem_map", "context:ideal_customer_profile"]` for files the work needs beyond the default ten. GrowthX staff can also add `knowledge:<entry_id>`; for anyone else the check-out refuses it.
 2. Save the tool's whole JSON result, unchanged, to `<brief-slug>/.growthx/checkout.json` (create the folder; use the result's `folder` when it has one).
 3. Run `node "${CLAUDE_SKILL_DIR}/scripts/growthx-pull.mjs" <brief-slug> --tool check_out_page_brief --record-id <page_brief_id>`.
 4. Tell the person what's there and what the open step is, ending with "Open it in GrowthX: <app_url>".

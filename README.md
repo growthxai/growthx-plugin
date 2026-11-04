@@ -30,7 +30,7 @@ Requirements:
 | `teach`    | Corrections that should become rules, and what they became                                                                                       | Phase 1                                                        |
 | `analyze`  | Search Console, Analytics, AI traffic and visibility, pages, health, cannibalization                                                             | Phase 1; new reads in phase 4                                  |
 | `report`   | List, create, read, update and share reports                                                                                                     | Phase 1; scoped reports and section reads in phase 4           |
-| `context`  | Foundation documents, personas, competitors, Knowledge                                                                                           | Today's tools; section edits and the Context folder in phase 2 |
+| `context`  | Foundation documents, personas, competitors, Knowledge (staff only)                                                                                          | Today's tools; section edits and the Context folder in phase 2 |
 | `strategy` | The map, the queue, clusters, taxonomy, the send to production                                                                                   | Today's tools; views, filters and the cluster brief in phase 3 |
 
 Each skill's description carries the asks that start it, so people ask in their own words; `/growthx:write` and the others are shortcuts. A skill that names a tool from a later phase says what to do until it ships.

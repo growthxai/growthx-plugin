@@ -12,7 +12,7 @@ Read the `growthx` skill's rules first. A foundation document steers every artic
 - Foundation documents: `show_context_company_overview`, `show_context_product_features`, `show_context_ecosystem_map`, `show_context_ideal_customer_profile`.
 - Personas: `list_context_personas`, `show_context_persona`.
 - Competitors: `list_context_competitors`, `show_context_competitor` (its brief runs long; read it only when the work compares against that competitor).
-- Knowledge: `search_knowledge` to find entries, `show_knowledge_entry` to read one, `list_knowledge_collections` and `show_knowledge_collection` to browse.
+- Knowledge (GrowthX staff only; the tools aren't listed to anyone else): `search_knowledge` to find entries, `show_knowledge_entry` to read one, `list_knowledge_collections` and `show_knowledge_collection` to browse.
 - The writing voice: `show_context_writing_guidelines`. The Voice Brief is edited in GrowthX: give the person the `voice_brief_app_url` it returns.
 
 ## Change
