@@ -63,6 +63,8 @@ Sources:
 
 The build checks the documented limits: kebab-case name, display name and subtitle at most 30 characters, at most three starter prompts of 128 characters, square icons of 48 to 4096 px, brand color contrast, HTTPS listing URLs, name and description in every skill, file sizes, and strings that look like credentials. Errors fail the build; `--release` fails on warnings too (a TODO, a missing icon or license).
 
+Before submitting, these pages must answer 200 on HTTPS: https://growthx.ai (website), https://growthx.ai/support (support, not live yet: create it before submission, with support@growthx.ai on it), https://growthx.ai/legal/privacy-policy and https://growthx.ai/legal/terms-of-service. The build checks that each is HTTPS, not that it answers.
+
 ## Skills
 
 | Skill      | Job                                                                                                                                              |

@@ -6,9 +6,12 @@
     "longDescription": "GrowthX runs a company's content program: the strategy map of the questions its audience asks, briefs and articles written in the company's voice, and how every page performs in search and AI answers. This plugin connects ChatGPT and Codex to a GrowthX workspace. Ask what to write next, turn an idea into a brief, work a brief from outline to a published article, check a draft against the workspace's Learned Rules, keep the company Context current, read Search Console, Analytics and AI visibility for any page, and create or read reports. Each person signs in with their own GrowthX account and sees only the workspaces they belong to. Publishing live and other changes that can't be undone ask for confirmation first. Requires a GrowthX account.",
     "developerName": "GrowthX",
     "category": "Productivity",
-    "capabilities": ["Read", "Write"],
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
     "websiteURL": "https://growthx.ai",
-    "supportURL": "TODO: GrowthX customer support page (https)",
+    "supportURL": "https://growthx.ai/support",
     "privacyPolicyURL": "https://growthx.ai/legal/privacy-policy",
     "termsOfServiceURL": "https://growthx.ai/legal/terms-of-service",
     "defaultPrompt": [
