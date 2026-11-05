@@ -4,21 +4,64 @@ Skills and a check-in hook for the GrowthX connector: one skill per job of a con
 
 ## Install
 
-In Claude Code:
+The repo root is the plugin for Claude, Codex and ChatGPT: `.claude-plugin/marketplace.json` lists it, and Codex and ChatGPT read that file too. Each person signs in to GrowthX with their own account.
+
+Requirements:
+
+- Network access to `os.growthx.ai` from the environment the agent runs in. In Claude Code on the web, allow it in the environment's network access setting; in the Claude app, the organization's code execution network setting must allow it. Without it, the skills fall back to the MCP reads and `edit_document`.
+- Node 18 or later on the path, for the check-out and check-in scripts and the hook.
+
+### Claude Code
 
 ```
 /plugin marketplace add growthxai/growthx-plugin
 /plugin install growthx@growthx
 ```
 
-The plugin declares the GrowthX connector (`https://os.growthx.ai/mcp`) in `.mcp.json`. Sign in from `/mcp`; each person connects their own GrowthX account.
+The plugin declares the GrowthX connector (`https://os.growthx.ai/mcp`) in `.mcp.json`. Sign in from `/mcp`.
 
-For GrowthX's Claude organization, an Owner syncs this private repo under Organization settings > Plugins & skills with default access "Installed by default", and adds the GrowthX connector separately. Installing the plugin doesn't add or sign in the connector in the Claude app.
+### Claude organization
 
-Requirements:
+An Owner syncs this repo under Organization settings > Plugins & skills with default access "Installed by default", and adds the GrowthX connector separately. Installing the plugin doesn't add or sign in the connector in the Claude app.
 
-- Network access to `os.growthx.ai` from the environment Claude runs in. In Claude Code on the web, allow it in the environment's network access setting; in the Claude app, the organization's code execution network setting must allow it. Without it, the skills fall back to the MCP reads and `edit_document`.
-- Node 18 or later on the path, for the check-out and check-in scripts and the hook.
+### Codex CLI and the ChatGPT desktop app
+
+```
+codex plugin marketplace add growthxai/growthx-plugin
+codex plugin add growthx@growthx
+codex mcp login growthx
+```
+
+Or, after adding the marketplace, open `/plugins` in the Codex CLI, or the Plugins Directory in the ChatGPT desktop app (restart it first), pick the GrowthX marketplace and install. Sign in to GrowthX when asked.
+
+Codex has no check-in hook for this plugin: its edits don't name the file they changed, so the `write` skill runs the check-in script itself after each edit of `article.md`. Codex lists the plugin's hook for review; trusting it or not changes nothing.
+
+### ChatGPT workspace
+
+1. A workspace admin opens Admin > Plugins > Add > Import marketplace.
+2. Source: `https://github.com/growthxai/growthx-plugin`. Path: empty. Branch: `main`, so later merges sync.
+3. Authorize GitHub with an account that can read this repo, then review Import results.
+4. Open the GrowthX plugin, set its installation policy (Available or Installed) per role, and enable the apps it needs.
+
+Members install it from Plugins and sign in to GrowthX. ChatGPT marks the plugin "Desktop only" because it declares an MCP server: it runs in the ChatGPT desktop app and Codex, not ChatGPT on the web. The marketplace syncs daily; Admin > Plugins > Marketplaces > Sync now pulls a change sooner.
+
+## Build for the OpenAI directory
+
+```
+node scripts/package.mjs            # or: npm run build
+node scripts/package.mjs --release  # or: npm run package
+```
+
+Output: `dist/openai/growthx/` in the portable Agent Plugins layout (root `plugin.json` and `mcp.json`, `skills/`, `assets/`) and `dist/growthx-openai.zip` for the submission portal. The package leaves out `hooks/` (the OpenAI directory refuses plugins with lifecycle hooks) and the Claude manifests. It needs the `zip` command; `--no-zip` skips the ZIP.
+
+Sources:
+
+- `.claude-plugin/plugin.json`: name, version, author, homepage, repository, license, keywords, and the listing URLs Claude's directory also reads.
+- `.mcp.json`: the server URL. The package declares it as `streamable-http` with OAuth through dynamic client registration.
+- `openai.json`: what only OpenAI reads: the package description, and `interface` (display name, subtitle, long description, category, starter prompts, brand color, icons, listing URLs). A value starting with `TODO` is left out with a warning.
+- `assets/`: `icon.png` and its source `icon.svg` (the X of the GrowthX wordmark, white on #080A0D) are the listing and composer icon, and Claude's directory icon. The full wordmarks sit beside them.
+
+The build checks the documented limits: kebab-case name, display name and subtitle at most 30 characters, at most three starter prompts of 128 characters, square icons of 48 to 4096 px, brand color contrast, HTTPS listing URLs, name and description in every skill, file sizes, and strings that look like credentials. Errors fail the build; `--release` fails on warnings too (a TODO, a missing icon or license).
 
 ## Skills
 
@@ -70,4 +113,4 @@ The upload is a `PUT` of the file's Markdown to its upload link (`?confirm=true`
 node --test
 ```
 
-Runs `test/growthx-transfer.test.mjs` against a stub GrowthX server: pull, check-in, one upload in flight per file with and without drift, merged answers, the 410 handoff and its renewal, previews, and the hook. No dependencies to install.
+Runs `test/growthx-transfer.test.mjs` against a stub GrowthX server: pull, check-in, one upload in flight per file with and without drift, merged answers, the 410 handoff and its renewal, previews, and the hook. `test/package.test.mjs` covers the OpenAI build: the generated manifests, what it leaves out, and the checks that fail it. No dependencies to install.
