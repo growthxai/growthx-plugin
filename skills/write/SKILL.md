@@ -1,6 +1,6 @@
 ---
 name: write
-description: Works a GrowthX brief through its stages, from an idea to a published article, on the brief's working folder. Use when the person wants to work on a brief or an article: "show me the briefs I should work on", "I have an idea for a topic", "is there demand for this", "open the brief on pilot pricing", "write the draft", "address the comments on the draft", "back this claim up", "add a chart", "write the meta tags", "publish it".
+description: Works a GrowthX brief through its stages, from an idea to a published article, on the brief's working folder. Use when the person wants to work on a brief or an article: "show me the briefs I should work on", "I have an idea for a topic", "is there demand for this", "open the brief on pilot pricing", "rewrite /pricing", "refresh this page", "write the draft", "address the comments on the draft", "back this claim up", "add a chart", "write the meta tags", "publish it".
 allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
@@ -27,6 +27,15 @@ The stages of a brief: outline and coverage, draft, iterate, figures and cover, 
 3. When nothing is that close, say exactly: `Nothing on your map matches. I can check demand for it with Add Questions; it takes a few minutes and adds the questions it finds for your review. Start it?` On yes, hand over to the `strategy` skill's Add Questions steps.
 4. On yes to the brief: `add_questions_to_basket`, then `send_basket_to_production`. The person's yes covers both writes. Each brief in the answer carries a run handle for its outline; follow it (`growthx` skill). A handle that answers `outcome: "outline_not_started"` is over: say "The outline didn't start. Open the brief in GrowthX to start it." with its `app_url`, and stop polling.
 5. Check the brief out (below) once the outline is saved.
+
+## Rewrite a page
+
+For an existing page the person wants rewritten or refreshed ("rewrite /pricing", "this page is out of date"):
+
+1. Read the page first when the person hasn't said what to change: `show_page` for its question and keyword, `list_page_targets` for the questions it's meant to answer, `show_page_performance` for how it's doing. Say what you found in two or three lines.
+2. `create_page_rewrite_brief` with `page_id` (the path is enough, "/pricing"). Pass `carry_outline: true` when the person wants to keep the page's structure. It answers a preview; confirm when the person asked for the rewrite. A page can have more than one rewrite running.
+3. The rewrite is a brief like any other: `show_page_brief` says its stage, and the stages below apply. The draft keeps the live page's internal links; GrowthX flags any it drops.
+4. Publishing the rewrite updates the live page: the publish preview names the URL, and publishing live needs the person's yes.
 
 ## The working folder
 
