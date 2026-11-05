@@ -48,11 +48,11 @@ Members install it from Plugins and sign in to GrowthX. ChatGPT marks the plugin
 ## Build for the OpenAI directory
 
 ```
-node scripts/package.mjs            # or: npm run build
-node scripts/package.mjs --release  # or: npm run package
+bin/package   # builds dist/ and warns on what a release would refuse
+bin/release   # the submission build: any warning fails it
 ```
 
-Output: `dist/openai/growthx/` in the portable Agent Plugins layout (root `plugin.json` and `mcp.json`, `skills/`, `assets/`) and `dist/growthx-openai.zip` for the submission portal. The package leaves out `hooks/` (the OpenAI directory refuses plugins with lifecycle hooks) and the Claude manifests. It needs the `zip` command; `--no-zip` skips the ZIP.
+Output: `dist/openai/growthx/` in the portable Agent Plugins layout (root `plugin.json` and `mcp.json`, `skills/`, `assets/`) and `dist/growthx-openai.zip` for the submission portal. The package leaves out `hooks/` (the OpenAI directory refuses plugins with lifecycle hooks) and the Claude manifests. It needs the `zip` command; `bin/package --no-zip` skips the ZIP.
 
 Sources:
 
@@ -61,7 +61,7 @@ Sources:
 - `openai.json`: what only OpenAI reads: the package description, and `interface` (display name, subtitle, long description, category, starter prompts, brand color, icons, listing URLs). A value starting with `TODO` is left out with a warning.
 - `assets/`: `icon.png` and its source `icon.svg` (the X of the GrowthX wordmark, white on #080A0D) are the listing and composer icon, and Claude's directory icon. The full wordmarks sit beside them.
 
-The build checks the documented limits: kebab-case name, display name and subtitle at most 30 characters, at most three starter prompts of 128 characters, square icons of 48 to 4096 px, brand color contrast, HTTPS listing URLs, name and description in every skill, file sizes, and strings that look like credentials. Errors fail the build; `--release` fails on warnings too (a TODO, a missing icon or license).
+The build checks the documented limits: kebab-case name, display name and subtitle at most 30 characters, at most three starter prompts of 128 characters, square icons of 48 to 4096 px, brand color contrast, HTTPS listing URLs, name and description in every skill, file sizes, and strings that look like credentials. Errors fail the build; `bin/release` fails on warnings too (a TODO, a missing icon or license).
 
 Before submitting, these pages must answer 200 on HTTPS: https://growthx.ai (website), https://growthx.ai/support (support, not live yet: create it before submission, with support@growthx.ai on it), https://growthx.ai/legal/privacy-policy and https://growthx.ai/legal/terms-of-service. The build checks that each is HTTPS, not that it answers.
 
@@ -112,7 +112,7 @@ The upload is a `PUT` of the file's Markdown to its upload link (`?confirm=true`
 ## Tests
 
 ```
-node --test
+bin/test
 ```
 
 Runs `test/growthx-transfer.test.mjs` against a stub GrowthX server: pull, check-in, one upload in flight per file with and without drift, merged answers, the 410 handoff and its renewal, previews, and the hook. `test/package.test.mjs` covers the OpenAI build: the generated manifests, what it leaves out, and the checks that fail it. No dependencies to install.

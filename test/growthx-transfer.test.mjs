@@ -1,5 +1,5 @@
 // Tests for the check-out and check-in script against a stub GrowthX that serves files and
-// answers uploads the way GrowthX's upload links do. Run: node --test
+// answers uploads the way GrowthX's upload links do. Run: bin/test
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";

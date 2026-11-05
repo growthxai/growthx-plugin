@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/package.mjs",
-    "package": "node scripts/package.mjs --release",
-    "test": "node --test"
+    "package": "bin/package",
+    "release": "bin/release",
+    "test": "bin/test"
   }
 }

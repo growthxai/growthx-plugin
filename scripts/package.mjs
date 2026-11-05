@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Builds the OpenAI (ChatGPT and Codex) package from the Claude layout at the repo root.
 //
-//   node scripts/package.mjs            build dist/openai/growthx/ and dist/growthx-openai.zip; warnings print
-//   node scripts/package.mjs --release  the same, and any warning fails the build
-//   node scripts/package.mjs --no-zip   skip the ZIP
+//   bin/package             build dist/openai/growthx/ and dist/growthx-openai.zip; warnings print
+//   bin/release             the same, and any warning fails the build
+//   bin/package --no-zip    skip the ZIP
 //
 // The repo root is the Claude plugin and needs no build. The OpenAI package is the portable Agent
 // Plugins layout: root plugin.json and mcp.json, skills/ and assets/, and no hooks (a plugin with
