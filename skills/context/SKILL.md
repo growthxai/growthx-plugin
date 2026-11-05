@@ -1,6 +1,6 @@
 ---
 name: context
-description: Keeps a workspace's GrowthX Context current: the foundation documents (Company Overview, Product Features, Ecosystem Map, Ideal Customer Profile), personas, competitors and Knowledge. Use when the person asks "update our ICP", "our ICP now includes Series A fintechs", "review our personas", "add a persona", "any new competitors?", "add acme.com as a competitor", "what does our company overview say", "save this to Knowledge", "find what we know about X".
+description: Keeps a workspace's GrowthX Context current: the foundation documents (Company Overview, Product Features, Ecosystem Map, Ideal Customer Profile), personas and competitors. Use when the person asks "update our ICP", "our ICP now includes Series A fintechs", "review our personas", "add a persona", "any new competitors?", "add acme.com as a competitor", "what does our company overview say".
 ---
 
 # Context: what steers every article
@@ -12,7 +12,6 @@ Read the `growthx` skill's rules first. A foundation document steers every artic
 - Foundation documents: `show_context_company_overview`, `show_context_product_features`, `show_context_ecosystem_map`, `show_context_ideal_customer_profile`.
 - Personas: `list_context_personas`, `show_context_persona`.
 - Competitors: `list_context_competitors`, `show_context_competitor` (its brief runs long; read it only when the work compares against that competitor).
-- Knowledge, when `search_knowledge` is available: `search_knowledge` to find entries, `show_knowledge_entry` to read one, `list_knowledge_collections` and `show_knowledge_collection` to browse.
 - The writing voice: `show_context_writing_guidelines`. The Voice Brief is edited in GrowthX: give the person the `voice_brief_app_url` it returns.
 
 ## Change
@@ -35,9 +34,8 @@ Pick the route by the size of the change:
 
 - Personas: `create_context_persona`, `update_context_persona`, `delete_context_persona`.
 - Competitors: `create_context_competitor` with its domain, `update_context_competitor`, `archive_context_competitor` and `restore_context_competitor`. Suggestions: `list_context_competitors` with stage `suggested`; accept one with `create_context_competitor` and its domain, dismiss one with `archive_context_competitor`.
-- Regenerate: `run_context_agent` regenerates a Context document and `run_workspace_setup` runs the whole foundation setup; follow the run handle each returns.
+- Regenerate: `run_context_agent` regenerates a Context document; follow the run handle it returns.
 - Calibration samples: `create_writing_calibration_sample_note` leaves a note on a sample the person is reviewing.
-- Knowledge, when the tools are available: `add_knowledge_entry` files a new entry and `update_knowledge_entry` changes one by its entry id.
 - Voice: the Voice Brief and its learned observations are edited in GrowthX, not through a tool. Give the person the `voice_brief_app_url` that `show_context_writing_guidelines` returns.
 
 ## Review a Context

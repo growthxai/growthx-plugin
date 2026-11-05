@@ -29,8 +29,8 @@ Requirements:
 | `check`    | The check of a draft against the workspace's Learned Rules (`run_toolbox_writing_check`) and the other Toolbox tools                             |
 | `teach`    | Corrections that should become Learned Rules, and what they became                                                                               |
 | `analyze`  | Search Console, Analytics, AI traffic and visibility, pages, health, cannibalization                                                             |
-| `report`   | List, create, read, update, regenerate and share reports                                                                                         |
-| `context`  | Foundation documents, personas, competitors, Knowledge                                                                                           |
+| `report`   | List, create, read, update and share reports                                                                                                     |
+| `context`  | Foundation documents, personas, competitors                                                                                                      |
 | `strategy` | The map, the queue, clusters, taxonomy, the send to production                                                                                   |
 
 Each skill's description carries the asks that start it, so people ask in their own words; `/growthx:write` and the others are shortcuts. A tool that isn't in a person's tool list isn't available to them; the skills say what to do instead.
