@@ -1,0 +1,207 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { build, pngSize } from "../scripts/package.mjs";
+
+// A PNG header is enough: the build reads the size from IHDR and never decodes the image.
+function png(width, height) {
+  const bytes = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(bytes, 0);
+  bytes.writeUInt32BE(13, 8);
+  bytes.write("IHDR", 12, "ascii");
+  bytes.writeUInt32BE(width, 16);
+  bytes.writeUInt32BE(height, 20);
+  return bytes;
+}
+
+function fixture({ openai = {}, icon = png(512, 512) } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-package-"));
+  const write = (rel, content) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, rel),
+      typeof content === "string" || Buffer.isBuffer(content)
+        ? content
+        : `${JSON.stringify(content, null, 2)}\n`,
+    );
+  };
+  write(".claude-plugin/plugin.json", {
+    name: "growthx",
+    displayName: "GrowthX",
+    version: "1.2.3",
+    description: "For Claude.",
+    author: { name: "GrowthX", url: "https://growthx.ai" },
+    homepage: "https://growthx.ai",
+    repository: "https://github.com/growthxai/growthx-plugin",
+    license: "MIT",
+    keywords: ["growthx"],
+    privacyPolicyUrl: "https://growthx.ai/legal/privacy-policy",
+    termsOfServiceUrl: "https://growthx.ai/legal/terms-of-service",
+  });
+  write(".claude-plugin/marketplace.json", {
+    name: "growthx",
+    plugins: [{ name: "growthx", source: "./" }],
+  });
+  write(".mcp.json", {
+    mcpServers: { growthx: { type: "http", url: "https://os.growthx.ai/mcp" } },
+  });
+  write("hooks/hooks.json", { hooks: { PostToolUse: [] } });
+  write(
+    "skills/write/SKILL.md",
+    "---\nname: write\ndescription: Works a brief.\n---\n\n# Write\n",
+  );
+  write("skills/write/scripts/growthx-pull.mjs", "// pull\n");
+  write("openai.json", {
+    description: "For ChatGPT and Codex.",
+    interface: {
+      displayName: "GrowthX",
+      shortDescription: "Plan, write, measure content",
+      longDescription: "GrowthX runs a company's content program.",
+      developerName: "GrowthX",
+      category: "Productivity",
+      websiteURL: "https://growthx.ai",
+      supportURL: "https://growthx.ai/support",
+      defaultPrompt: ["What should we write next?"],
+      brandColor: "#2357C6",
+      composerIcon: "./assets/icon.png",
+      logo: "./assets/icon.png",
+      ...openai,
+    },
+  });
+  if (icon) write("assets/icon.png", icon);
+  return root;
+}
+
+const readOut = (result, rel) =>
+  JSON.parse(fs.readFileSync(path.join(result.pluginDir, rel), "utf8"));
+
+test("builds the portable plugin.json and mcp.json from the Claude layout", () => {
+  const result = build({ root: fixture(), release: true, zip: false });
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.warnings, []);
+  assert.equal(result.failed, false);
+
+  const manifest = readOut(result, "plugin.json");
+  assert.equal(
+    manifest.$schema,
+    "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  );
+  assert.equal(manifest.name, "growthx");
+  assert.equal(manifest.version, "1.2.3");
+  assert.equal(manifest.description, "For ChatGPT and Codex.");
+  assert.equal(manifest.license, "MIT");
+  assert.equal(manifest.displayName, undefined);
+  const ui = manifest.extensions["com.openai"].interface;
+  assert.equal(ui.displayName, "GrowthX");
+  assert.equal(ui.privacyPolicyURL, "https://growthx.ai/legal/privacy-policy");
+  assert.equal(
+    ui.termsOfServiceURL,
+    "https://growthx.ai/legal/terms-of-service",
+  );
+  assert.equal(ui.logo, "./assets/icon.png");
+
+  assert.deepEqual(readOut(result, "mcp.json"), {
+    $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+    mcpServers: {
+      growthx: {
+        type: "streamable-http",
+        url: "https://os.growthx.ai/mcp",
+        extensions: {
+          "com.openai": { auth: { type: "oauth", client: { mode: "dcr" } } },
+        },
+      },
+    },
+  });
+});
+
+test("copies skills and assets, and leaves out hooks and the Claude manifests", () => {
+  const result = build({ root: fixture(), zip: false });
+  const has = (rel) => fs.existsSync(path.join(result.pluginDir, rel));
+  assert.ok(has("skills/write/SKILL.md"));
+  assert.ok(has("skills/write/scripts/growthx-pull.mjs"));
+  assert.ok(has("assets/icon.png"));
+  assert.ok(!has("hooks"));
+  assert.ok(!has(".claude-plugin"));
+  assert.ok(!has(".mcp.json"));
+  assert.ok(!has("openai.json"));
+});
+
+test("a displayName over 30 characters fails the build", () => {
+  const result = build({
+    root: fixture({
+      openai: { displayName: "GrowthX for content teams everywhere" },
+    }),
+    zip: false,
+  });
+  assert.equal(result.failed, true);
+  assert.match(
+    result.errors.join("\n"),
+    /interface\.displayName is 36 characters; at most 30/,
+  );
+});
+
+test("a missing icon warns, is left out of the package, and fails --release", () => {
+  const root = fixture({ icon: null });
+  const draft = build({ root, zip: false });
+  assert.equal(draft.failed, false);
+  assert.match(
+    draft.warnings.join("\n"),
+    /interface\.logo points at \.\/assets\/icon\.png, which doesn't exist/,
+  );
+  assert.equal(
+    readOut(draft, "plugin.json").extensions["com.openai"].interface.logo,
+    undefined,
+  );
+
+  const release = build({ root, release: true, zip: false });
+  assert.equal(release.failed, true);
+});
+
+test("a TODO value warns and fails --release", () => {
+  const root = fixture({ openai: { supportURL: "TODO: support page" } });
+  assert.equal(build({ root, zip: false }).failed, false);
+  const release = build({ root, release: true, zip: false });
+  assert.equal(release.failed, true);
+  assert.match(release.warnings.join("\n"), /supportURL is a TODO/);
+});
+
+test("a non-square icon and too many starter prompts fail", () => {
+  const root = fixture({
+    icon: png(512, 300),
+    openai: { defaultPrompt: ["a", "b", "c", "d"] },
+  });
+  const errors = build({ root, zip: false }).errors.join("\n");
+  assert.match(errors, /icons must be square/);
+  assert.match(errors, /defaultPrompt has 4 prompts; at most 3/);
+});
+
+test("a skill without a description fails", () => {
+  const root = fixture();
+  fs.writeFileSync(
+    path.join(root, "skills/write/SKILL.md"),
+    "---\nname: write\n---\n\nBody\n",
+  );
+  assert.match(
+    build({ root, zip: false }).errors.join("\n"),
+    /skills\/write\/SKILL\.md has no description/,
+  );
+});
+
+test("a secret in a skill file fails", () => {
+  const root = fixture();
+  fs.writeFileSync(
+    path.join(root, "skills/write/scripts/growthx-pull.mjs"),
+    `const key = "sk-${"a".repeat(32)}";\n`,
+  );
+  assert.match(
+    build({ root, zip: false }).errors.join("\n"),
+    /looks like it holds an API key/,
+  );
+});
+
+test("reads PNG dimensions from the header", () => {
+  assert.deepEqual(pngSize(png(64, 48)), { width: 64, height: 48 });
+  assert.equal(pngSize(Buffer.from("not a png")), null);
+});

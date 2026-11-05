@@ -1,0 +1,10 @@
+{
+  "name": "growthx-plugin",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/package.mjs",
+    "package": "node scripts/package.mjs --release",
+    "test": "node --test"
+  }
+}

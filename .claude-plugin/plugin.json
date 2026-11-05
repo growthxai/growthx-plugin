@@ -9,5 +9,8 @@
   },
   "homepage": "https://growthx.ai",
   "repository": "https://github.com/growthxai/growthx-plugin",
+  "documentationUrl": "https://growthx.ai/docs",
+  "privacyPolicyUrl": "https://growthx.ai/legal/privacy-policy",
+  "termsOfServiceUrl": "https://growthx.ai/legal/terms-of-service",
   "keywords": ["growthx", "content", "seo", "writing", "analytics"]
 }
