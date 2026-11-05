@@ -22,18 +22,18 @@ Requirements:
 
 ## Skills
 
-| Skill      | Job                                                                                                                                              | Ships with                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `growthx`  | Routes a request to its job; workspace, links back, run handles, risky previews, error codes                                                     | Phase 1                                                        |
-| `write`    | A brief through its stages on its working folder: idea to brief, outline, draft, iterate, notes, follow-up research, figures, meta tags, publish | Phase 1                                                        |
-| `check`    | The rule check on a draft (`run_toolbox_writing_check`) and the other Toolbox tools                                                              | Phase 1                                                        |
-| `teach`    | Corrections that should become rules, and what they became                                                                                       | Phase 1                                                        |
-| `analyze`  | Search Console, Analytics, AI traffic and visibility, pages, health, cannibalization                                                             | Phase 1; new reads in phase 4                                  |
-| `report`   | List, create, read, update and share reports                                                                                                     | Phase 1; scoped reports and section reads in phase 4           |
-| `context`  | Foundation documents, personas, competitors, Knowledge (staff only)                                                                                          | Today's tools; section edits and the Context folder in phase 2 |
-| `strategy` | The map, the queue, clusters, taxonomy, the send to production                                                                                   | Today's tools; views, filters and the cluster brief in phase 3 |
+| Skill      | Job                                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `growthx`  | Routes a request to its job; workspace, links back, run handles, risky previews, error codes                                                     |
+| `write`    | A brief through its stages on its working folder: idea to brief, outline, draft, iterate, notes, follow-up research, figures, meta tags, publish |
+| `check`    | The check of a draft against the workspace's Learned Rules (`run_toolbox_writing_check`) and the other Toolbox tools                             |
+| `teach`    | Corrections that should become Learned Rules, and what they became                                                                               |
+| `analyze`  | Search Console, Analytics, AI traffic and visibility, pages, health, cannibalization                                                             |
+| `report`   | List, create, read, update, regenerate and share reports                                                                                         |
+| `context`  | Foundation documents, personas, competitors, Knowledge                                                                                           |
+| `strategy` | The map, the queue, clusters, taxonomy, the send to production                                                                                   |
 
-Each skill's description carries the asks that start it, so people ask in their own words; `/growthx:write` and the others are shortcuts. A skill that names a tool from a later phase says what to do until it ships.
+Each skill's description carries the asks that start it, so people ask in their own words; `/growthx:write` and the others are shortcuts. A tool that isn't in a person's tool list isn't available to them; the skills say what to do instead.
 
 ## The working folder
 
@@ -71,7 +71,3 @@ node --test
 ```
 
 Runs `test/growthx-transfer.test.mjs` against a stub GrowthX server: pull, check-in, one upload in flight per file with and without drift, merged answers, the 410 handoff and its renewal, previews, and the hook. No dependencies to install.
-
-## Related
-
-The tools the skills call ship in Atlas on the branch `daniel/growthx-connector`; the plan is `docs/plans/growthx-connector/` there.

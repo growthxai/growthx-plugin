@@ -31,7 +31,7 @@ Read the `growthx` skill's rules first. The map's runs are GrowthX's to start; t
 - Tag topics: `list_taxonomy_categories` and `list_taxonomy_values` for the ids, `create_taxonomy_category`, `create_taxonomy_value` and `update_taxonomy_value` when one is missing, then `classify_content` to apply values to topics or pages (a bulk change above about 10 ids needs the person's yes).
 - Groupings: `create_grouping`, `update_grouping`, `delete_grouping`.
 - Merge or move topics: `merge_topics` and `merge_topic_clusters` (a delete; show the preview and wait for a yes), `move_questions_to_topic` (a null `topic_id` clears the topic), `create_topic`, `create_topic_cluster`, `update_topic_cluster`.
-- Retired v1 tools: `list_opportunity_queue` replaces `list_page_creation_opportunities`, and `decide_questions` replaces `update_page_creation_opportunity_status`.
+- Older tools: use `list_opportunity_queue`, not `list_page_creation_opportunities`, and `decide_questions`, not `update_page_creation_opportunity_status`.
 
 ## Answer shape
 

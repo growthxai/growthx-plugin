@@ -1,11 +1,11 @@
 ---
 name: teach
-description: Turns the corrections a person made during a session into GrowthX rule-book rules, and reports what they became. Use after a run of edits where the person corrected the writing several times, or when they say "remember this for next time", "make this a rule", "teach GrowthX this", "stop writing it that way", "what did we teach the rule book".
+description: Turns the corrections a person made during a session into Learned Rules in GrowthX, and reports what they became. Use after a run of edits where the person corrected the writing several times, or when they say "remember this for next time", "make this a rule", "teach GrowthX this", "stop writing it that way", "what did we teach GrowthX".
 ---
 
 # Teach: corrections that should become rules
 
-Read the `growthx` skill's rules first. Changing the rule book is on the risk list: the corrections preview first, and only the person's yes in this conversation sends them.
+Read the `growthx` skill's rules first. Changing the Learned Rules is on the risk list: the corrections preview first, and only the person's yes in this conversation sends them.
 
 ## Ask which corrections should hold
 
@@ -16,7 +16,7 @@ You made 6 corrections in this session. These look like they should hold beyond 
  1. Lead with the customer's mistake, not our product.
  2. "Pilot" not "trial" for paid evaluations.
  3. No rhetorical questions in intros.
-The other 3 were specific to this piece. Teach these 3 to Checkthat's rule book?
+The other 3 were specific to this piece. Teach these 3 to your workspace's Learned Rules?
 ```
 
 The person may drop some ("Yes, skip 3").

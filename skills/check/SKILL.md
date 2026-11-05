@@ -1,16 +1,16 @@
 ---
 name: check
-description: Checks a draft against the workspace's GrowthX rule book and fixes what it finds. Use when the person asks to check writing against their rules or voice: "check this against our rules", "does this sound like us", "run the rule check", "draft a LinkedIn post in our voice, then check it", and before handing over any draft written outside a brief.
+description: Checks a draft against the workspace's Learned Rules in GrowthX and fixes what it finds. Use when the person asks to check writing against their rules or voice: "check this against our rules", "does this sound like us", "run the rule check", "draft a LinkedIn post in our voice, then check it", and before handing over any draft written outside a brief.
 ---
 
 # Check: the rule check on a draft
 
-Read the `growthx` skill's rules first. The check reports where a piece breaks the rule book and never rewrites it; fixing is your job.
+Read the `growthx` skill's rules first. The check reports where a piece breaks the Learned Rules and never rewrites it; fixing is your job.
 
 ## Before writing
 
-- In a brief folder, read `writing/guidelines.md`: the Voice Brief, then the rule-book sections you are writing.
-- Outside a brief, read the guidelines through `show_context_writing_guidelines` with `detail: "index"` (the Voice Brief and each section with its rule count), then `section:` for the sections the piece needs. A workspace still on the legacy profile answers `rulebook_not_law` to both: read it without `detail` or `section` for its writing guidance.
+- In a brief folder, read `writing/guidelines.md`: the Voice Brief, then the sections of the Learned Rules you are writing.
+- Outside a brief, read the guidelines through `show_context_writing_guidelines` with `detail: "index"` (the Voice Brief and each section with its rule count), then `section:` for the sections the piece needs. A workspace without Learned Rules yet answers `rulebook_not_law` to both: read it without `detail` or `section` for its writing guidance.
 
 ## Run the check
 
@@ -34,7 +34,7 @@ Read the `growthx` skill's rules first. The check reports where a piece breaks t
 
 A report that reads "The rule check couldn't finish: <reason>. Nothing was checked; run it again." checked nothing: say so and run it again once.
 
-On a workspace without the rule book (error code `rulebook_not_law`), say exactly:
+On a workspace without Learned Rules yet (error code `rulebook_not_law`), say exactly:
 
 ```
 This workspace hasn't switched to the rule book yet, so there are no Learned Rules to check against.

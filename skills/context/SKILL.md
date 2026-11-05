@@ -12,7 +12,7 @@ Read the `growthx` skill's rules first. A foundation document steers every artic
 - Foundation documents: `show_context_company_overview`, `show_context_product_features`, `show_context_ecosystem_map`, `show_context_ideal_customer_profile`.
 - Personas: `list_context_personas`, `show_context_persona`.
 - Competitors: `list_context_competitors`, `show_context_competitor` (its brief runs long; read it only when the work compares against that competitor).
-- Knowledge (GrowthX staff only; the tools aren't listed to anyone else): `search_knowledge` to find entries, `show_knowledge_entry` to read one, `list_knowledge_collections` and `show_knowledge_collection` to browse.
+- Knowledge, when `search_knowledge` is available: `search_knowledge` to find entries, `show_knowledge_entry` to read one, `list_knowledge_collections` and `show_knowledge_collection` to browse.
 - The writing voice: `show_context_writing_guidelines`. The Voice Brief is edited in GrowthX: give the person the `voice_brief_app_url` it returns.
 
 ## Change
@@ -37,7 +37,7 @@ Pick the route by the size of the change:
 - Competitors: `create_context_competitor` with its domain, `update_context_competitor`, `archive_context_competitor` and `restore_context_competitor`. Suggestions: `list_context_competitors` with stage `suggested`; accept one with `create_context_competitor` and its domain, dismiss one with `archive_context_competitor`.
 - Regenerate: `run_context_agent` regenerates a Context document and `run_workspace_setup` runs the whole foundation setup; follow the run handle each returns.
 - Calibration samples: `create_writing_calibration_sample_note` leaves a note on a sample the person is reviewing.
-- Knowledge (GrowthX staff only): `add_knowledge_entry` files a new entry and `update_knowledge_entry` changes one by its entry id.
+- Knowledge, when the tools are available: `add_knowledge_entry` files a new entry and `update_knowledge_entry` changes one by its entry id.
 - Voice: the Voice Brief and its learned observations are edited in GrowthX, not through a tool. Give the person the `voice_brief_app_url` that `show_context_writing_guidelines` returns.
 
 ## Review a Context

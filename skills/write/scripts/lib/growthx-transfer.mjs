@@ -19,7 +19,7 @@ export const EXIT = Object.freeze({
   ERROR: 1,
   RENEW: 10, // the upload link expired; .growthx/renew.json says what to renew
   HELD: 11, // a merged copy waits in .growthx/merged/; uploads of that file are held
-  RENEWAL_FAILED: 12, // the renewed link expired too; the person reads the frame 3 sentence
+  RENEWAL_FAILED: 12, // the renewed link expired too; the person reads the expired-link sentence
   PREVIEW: 13, // the upload answered a preview; nothing changed until --confirm
 });
 
@@ -253,7 +253,7 @@ function errorOf(body) {
   };
 }
 
-// Frame 3's text without the long "Next upload link" line, which state.json keeps instead.
+// The check-in response without the long "Next upload link" line, which state.json keeps instead.
 function responseText(json) {
   const text = json?.text || json?.message || "";
   return text
@@ -789,7 +789,7 @@ async function expired(dir, rel, file) {
   return renewalNeeded(dir, rel, handoff);
 }
 
-// Frame 3's expired sentence: what the person reads only when the renewal itself fails.
+// The expired-link sentence: what the person reads only when the renewal itself fails.
 export function expiredSentence(tool, rel) {
   const noun = CHECK_OUT_TOOLS[tool]?.noun || "the record";
   return `This upload link has expired. Check ${noun} out again with ${tool}; ${rel} in your folder is kept.`;

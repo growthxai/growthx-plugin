@@ -1,5 +1,5 @@
 // Tests for the check-out and check-in script against a stub GrowthX that serves files and
-// answers uploads the way Mcp::FilesController does. Run: node --test test/
+// answers uploads the way GrowthX's upload links do. Run: node --test
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -74,7 +74,7 @@ function checkOut({
 } = {}) {
   files["article.md"] = article;
   files["brief.md"] = brief;
-  files["context/company-overview.md"] = "Checkthat checks things.\n";
+  files["context/company-overview.md"] = "Acme checks things.\n";
   const entry = (name, extra = {}) => ({
     path: name,
     url: `${base}/files/${name}`,
@@ -84,7 +84,7 @@ function checkOut({
   });
   const manifest = {
     page_brief_id: "brief-1",
-    app_url: "https://os.growthx.ai/checkthat/briefs/brief-1",
+    app_url: "https://os.growthx.ai/acme/briefs/brief-1",
     files: [
       entry("article.md", { base_version: baseVersion, content_hash: "h0" }),
       entry("brief.md"),
@@ -126,7 +126,7 @@ test("pull downloads every file and records each file's hash, base and upload li
   assert.equal(article(), ARTICLE_V0);
   assert.equal(
     fs.readFileSync(path.join(dir, "context/company-overview.md"), "utf8"),
-    "Checkthat checks things.\n",
+    "Acme checks things.\n",
   );
 
   const state = readState(dir);
@@ -142,10 +142,10 @@ test("pull downloads every file and records each file's hash, base and upload li
 
 test("a context file that changed between check-out and download records what arrived", async () => {
   const manifest = checkOut();
-  files["context/company-overview.md"] = "Checkthat checks more things.\n";
+  files["context/company-overview.md"] = "Acme checks more things.\n";
   await pull(dir, { tool: "check_out_page_brief" });
   const recorded = readState(dir).files["context/company-overview.md"];
-  assert.equal(recorded.sha256, sha256("Checkthat checks more things.\n"));
+  assert.equal(recorded.sha256, sha256("Acme checks more things.\n"));
   assert.equal(recorded.manifest_sha256, manifest.files[2].sha256);
 });
 
@@ -237,7 +237,7 @@ test("a refused upload reports the server's code and keeps the link", async () =
     json: {
       error: {
         code: "document_locked",
-        message: "This document is being edited by Rafael right now.",
+        message: "This document is being edited by Sam right now.",
       },
     },
   });
@@ -465,7 +465,7 @@ test("a renewal that comes back on another base is refused", async () => {
   );
 });
 
-test("when the renewed link expires too, the person reads the frame 3 sentence", async () => {
+test("when the renewed link expires too, the person reads the expired-link sentence", async () => {
   await checkedOut();
   onUpload = () => ({ status: 410, json: { error: { code: "link_expired" } } });
   writeArticle(`${ARTICLE_V0}\nA1\n`);

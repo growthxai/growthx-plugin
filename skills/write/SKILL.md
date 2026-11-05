@@ -39,15 +39,15 @@ In Claude Code a brief checks out as a folder:
   research/                   00-drafting.md (the research report), then one file per follow-up
   context/                    company-overview.md, product-features.md, competitors.md, personas/
   writing/                    guidelines.md, trusted-facts.md, voice-samples.md
-  knowledge/                  filled on request (GrowthX staff only)
+  knowledge/                  filled on request
   .growthx/state.json         record, hash and base per file, upload link, last check-in
 ```
 
-`context/` and `writing/` are what the drafting agent writes from, so read them before writing. Edits to them stay local: Context changes go through the `context` skill, a correction that should last through the `teach` skill.
+`context/` and `writing/` are what GrowthX drafts from, so read them before writing. Edits to them stay local: Context changes go through the `context` skill, a correction that should last through the `teach` skill.
 
 ### Check out
 
-1. Call `check_out_page_brief` with `page_brief_id`. Add `add: ["persona:<id>", "competitor:<id>", "context:ecosystem_map", "context:ideal_customer_profile"]` for files the work needs beyond the default ten. GrowthX staff can also add `knowledge:<entry_id>`; for anyone else the check-out refuses it.
+1. Call `check_out_page_brief` with `page_brief_id`. Add `add: ["persona:<id>", "competitor:<id>", "context:ecosystem_map", "context:ideal_customer_profile"]` for files the work needs beyond the default ten, and `knowledge:<entry_id>` for a Knowledge entry when `search_knowledge` is available.
 2. Save the tool's whole JSON result, unchanged, to `<brief-slug>/.growthx/checkout.json` (create the folder; use the result's `folder` when it has one).
 3. Run `node "${CLAUDE_SKILL_DIR}/scripts/growthx-pull.mjs" <brief-slug> --tool check_out_page_brief --record-id <page_brief_id>`.
 4. Tell the person what's there and what the open step is, ending with "Open it in GrowthX: <app_url>".
@@ -82,7 +82,7 @@ Outside Claude Code, or without network access, work through the MCP reads and w
 
 **Outline and coverage.** `generate_page_brief_outline` starts the outline (a run handle). `run_page_brief_coverage_analysis` scores how much of the brief's questions the outline covers; `show_page_brief_coverage` reads the result; `auto_improve_page_brief_coverage` raises it. Pull again when a run finishes, or read the outline with `show_page_brief` (`include: outline`).
 
-**Draft.** Before writing, read `writing/guidelines.md` (the Voice Brief and the rule-book sections you are writing), `writing/trusted-facts.md` and `research/`. `generate_page_brief_article` writes the draft in GrowthX (about an hour; a run handle); check out or pull again when it's done. To write the draft yourself, write `article.md` and let it check in.
+**Draft.** Before writing, read `writing/guidelines.md` (the Voice Brief and the sections of the Learned Rules you are writing), `writing/trusted-facts.md` and `research/`. `generate_page_brief_article` writes the draft in GrowthX (about an hour; a run handle); check out or pull again when it's done. To write the draft yourself, write `article.md` and let it check in.
 
 **Iterate.** The person edits `article.md` in code mode or comments on its lines, and tells you what to change. Edit the file; the hook checks it in, and the open GrowthX editor reloads with the change. Name the section you changed and where its source is (a file in `research/`).
 
@@ -98,7 +98,7 @@ When it's done, it's listed with the brief's research and the next rewrite uses 
 
 Follow the handle with `show_toolbox_run`. When it's done, pull again: the follow-up arrives as `research/NN-<slug>.md`. Change the claim, cite the new sources, and say that the next rewrite uses the research too. `show_page_brief_research` lists the brief's research report and follow-ups.
 
-**Check against the rule book.** Hand over to the `check` skill with the brief's id; fix what it finds in `article.md`.
+**Check against the Learned Rules.** Hand over to the `check` skill with the brief's id; fix what it finds in `article.md`.
 
 **Figures and cover.** `run_toolbox_figure` makes a chart from data and sources in the workspace's figure style; it returns the image's public URL, which you place in `article.md` as Markdown. To pick between several figure options, send the person to the figure chooser in GrowthX instead. For the cover: `generate_page_brief_cover_images`, `list_page_brief_cover_images`, `pick_page_brief_cover_image`.
 
