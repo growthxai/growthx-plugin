@@ -37,8 +37,7 @@ A report that reads "The rule check couldn't finish: <reason>. Nothing was check
 On a workspace without Learned Rules yet (error code `rulebook_not_law`), say exactly:
 
 ```
-This workspace hasn't switched to the rule book yet, so there are no Learned Rules to check against.
-Use show_context_writing_guidelines for its writing guidance.
+This workspace doesn't have Learned Rules yet, so there's nothing to check against.
 ```
 
 ## The other Toolbox tools
