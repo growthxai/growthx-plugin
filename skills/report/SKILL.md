@@ -10,7 +10,7 @@ Read the `growthx` skill's rules first.
 ## Reads and writes
 
 - What exists: `list_reports`; which kinds can be made: `list_report_types`.
-- Create: `create_report` with the workspace, the report type and the period (`period_start_date` and its end). It answers a preview; confirm when the person asked for the report. For "what did GrowthX change", create a Progress Report with `scope_kind: growthos_pages` (only the pages GrowthX created or rewrote); `analysis_zone` with an `analysis_zone_id` scopes it to one zone. It returns a run handle: follow it (`growthx` skill) and read the report when it says `done: true`. Reports take minutes to generate: say so and link the report.
+- Create: `create_report` with the workspace, the report type and the period (`period_start_date` and its end). It answers a preview; confirm when the person asked for the report. For "what did GrowthX change", create a Progress Report with `scope_kind: growthx_pages` (only the pages GrowthX created or rewrote); `analysis_zone` with an `analysis_zone_id` scopes it to one zone. It returns a run handle: follow it (`growthx` skill) and read the report when it says `done: true`. Reports take minutes to generate: say so and link the report.
 - Read: `show_report` answers a section index first (a `version` reads an earlier one). Read the sections the question needs with `section`, one at a time; don't pull the whole report. Quote numbers as the report gives them, with its period.
 - Update: `update_report` (title, period, cover).
 - Regenerate: send the person to the report's screen in GrowthX.
