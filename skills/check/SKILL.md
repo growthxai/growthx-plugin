@@ -30,7 +30,7 @@ Read the `growthx` skill's rules first. The check reports where a piece breaks t
    Style · No intensifiers · "really", "genuinely" · paragraphs 2, 4
    ```
 
-4. Fix each finding in the draft (in a brief, edit `article.md`; the hook checks it in). Tell the person what you fixed, one line per finding: the rule in quotes, its section, the quote.
+4. Fix each finding in the draft (in a brief, edit `article.md` and check it in as the `write` skill says). Tell the person what you fixed, one line per finding: the rule in quotes, its section, the quote.
 
 A report that reads "The rule check couldn't finish: <reason>. Nothing was checked; run it again." checked nothing: say so and run it again once.
 

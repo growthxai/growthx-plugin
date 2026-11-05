@@ -39,7 +39,7 @@ For an existing page the person wants rewritten or refreshed ("rewrite /pricing"
 
 ## The working folder
 
-In Claude Code a brief checks out as a folder:
+Where you can run commands on the person's files (Claude Code, Codex), a brief checks out as a folder:
 
 ```
 <brief-slug>/
@@ -55,9 +55,11 @@ In Claude Code a brief checks out as a folder:
 
 ### Check out
 
+Scripts: `${CLAUDE_SKILL_DIR}` is this skill's folder, the one that holds this SKILL.md and `scripts/`. Claude Code fills it in; elsewhere, put that folder's path in its place.
+
 1. Call `check_out_page_brief` with `page_brief_id`. Add `add: ["persona:<id>", "competitor:<id>", "context:ecosystem_map", "context:ideal_customer_profile"]` for files the work needs beyond the default ten.
 2. Save the tool's whole JSON result, unchanged, to `<brief-slug>/.growthx/checkout.json` (create the folder; use the result's `folder` when it has one).
-3. Run `node "${CLAUDE_SKILL_DIR}/scripts/growthx-pull.mjs" <brief-slug> --tool check_out_page_brief --record-id <page_brief_id>`.
+3. Run `node ${CLAUDE_SKILL_DIR}/scripts/growthx-pull.mjs <brief-slug> --tool check_out_page_brief --record-id <page_brief_id>` from the folder that holds `<brief-slug>/`.
 4. Tell the person what's there and what the open step is, ending with "Open it in GrowthX: <app_url>".
 
 The script downloads each file it doesn't already hold at that hash and keeps any `article.md` with edits not checked in. Check out after a long run (outline, draft, rewrite) finishes, not before it starts, so the links are minted when editing begins. Pull again at the start of a session; only what changed in GrowthX is replaced.
@@ -66,8 +68,8 @@ Links last 8 hours. Network access to os.growthx.ai is required; when the pull s
 
 ### Check in
 
-- After every edit or write to `article.md`, the plugin's hook checks it in and reports the result as additional context, for example `Checked in: 1 section changed ("Why pilots stall").` If no hook result appears after your edit (a host without hooks), run the check-in yourself.
-- At the start of each turn, run `node "${CLAUDE_SKILL_DIR}/scripts/growthx-checkin.mjs" <brief-slug>`. It compares each editable file with the hash GrowthX last accepted and checks in what the person changed by hand.
+- At the start of each turn, run `node ${CLAUDE_SKILL_DIR}/scripts/growthx-checkin.mjs <brief-slug>`. It compares each editable file with the hash GrowthX last accepted and checks in what the person changed by hand.
+- After every edit or write to `article.md`: in Claude Code, the plugin's hook checks it in and reports the result as additional context, for example `Checked in: 1 section changed ("Why pilots stall").` Everywhere else there is no hook, so run the check-in script yourself after each edit. In Claude Code, run it yourself when no hook result appears after an edit.
 - Before a publish preview, run the check-in, so the published text is the folder's text.
 
 What the check-in script's exit code means, and what to do:
@@ -84,7 +86,7 @@ When a check-in reports a section that "had changed in GrowthX since your last p
 
 ### Without the folder
 
-Outside Claude Code, or without network access, work through the MCP reads and writes: `show_page_brief`, `show_page_brief_research` (read the research report in parts), `show_document` for the article's section map or one section, and `edit_document` to change a passage (preview, then `confirm: true`).
+Where you can't run commands on the person's files, or without network access, work through the MCP reads and writes: `show_page_brief`, `show_page_brief_research` (read the research report in parts), `show_document` for the article's section map or one section, and `edit_document` to change a passage (preview, then `confirm: true`).
 
 ## The stages
 

@@ -42,7 +42,7 @@ When it's done, pull the brief again or read the outline with show_page_brief (i
 
 **Errors.** Tool errors carry a `code`. Branch on it, don't retry blindly: `not_found` (wrong id or no access), `permission_denied` (this role can't; say who can), `document_locked` (someone is editing; ask before `force_lock_takeover: true`), `document_changed` (read again, then retry), `rulebook_not_law` (the workspace has no Learned Rules yet), `link_expired` (renew through the check-out tool; the write skill says how).
 
-**Working folders.** In Claude Code a record you work on checks out as a folder of files (a brief, or the Context). Read with your file tools, search with grep, edit in place; `.growthx/state.json` tracks each file's hash, base and upload link. The `write` skill holds the folder rules.
+**Working folders.** Where you can run commands on the person's files (Claude Code, Codex), a record you work on checks out as a folder of files (a brief, or the Context). Read with your file tools, search with grep, edit in place; `.growthx/state.json` tracks each file's hash, base and upload link. The `write` skill holds the folder rules.
 
 **Names.** The product is GrowthX. Article review comments are "notes". Research Claude adds to a brief is "follow-up research"; the drafting run's research is the "research report".
 
