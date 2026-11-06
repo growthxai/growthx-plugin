@@ -361,18 +361,21 @@ export async function pull(dir, options = {}) {
     const local = readBytes(target);
     const localSha = local && sha256(local);
 
-    if (
-      local &&
-      localSha !== entry.sha256 &&
-      (!known || localSha !== known.sha256)
-    ) {
-      // Edited here since the last pull (or never pulled): never overwrite it.
+    // Edited here since the last pull (or never pulled): never overwrite it.
+    const keep = () => {
       const changedThere = known && known.manifest_sha256 !== entry.sha256;
       report.kept.push(
         isEditable(entry)
           ? `${rel} has edits that aren't checked in${changedThere ? " and changed in GrowthX too" : ""}; kept it. Check it in, then pull again.`
           : `${rel} was edited here; kept your copy (edits to it stay local).`,
       );
+    };
+    if (
+      local &&
+      localSha !== entry.sha256 &&
+      (!known || localSha !== known.sha256)
+    ) {
+      keep();
       continue;
     }
 
@@ -383,6 +386,12 @@ export async function pull(dir, options = {}) {
       } catch (error) {
         if (error instanceof Unreachable) throw error;
         report.failed.push(`${rel}: ${error.message}`);
+        continue;
+      }
+      // The download can take a while: a file saved meanwhile is an edit, not a stale copy.
+      const now = readBytes(target);
+      if ((now && sha256(now)) !== localSha) {
+        keep();
         continue;
       }
       writeFileAtomic(target, bytes);

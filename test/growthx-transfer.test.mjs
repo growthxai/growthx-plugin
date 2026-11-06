@@ -24,6 +24,8 @@ let base;
 let files; // GET /files/<name> → body
 let uploads; // every PUT received: { path, body }
 let onUpload; // (req, body) → { status, json } | Promise
+let gates; // name → Promise: a GET of that file answers only once it resolves
+let downloads; // every file name a GET asked for
 
 before(async () => {
   server = http.createServer(async (req, res) => {
@@ -33,6 +35,8 @@ before(async () => {
     const url = new URL(req.url, base);
     if (req.method === "GET" && url.pathname.startsWith("/files/")) {
       const name = url.pathname.slice("/files/".length);
+      downloads.push(name);
+      if (gates[name]) await gates[name];
       if (!(name in files)) return res.writeHead(404).end();
       return res
         .writeHead(200, { "Content-Type": "text/markdown" })
@@ -58,6 +62,8 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-folder-"));
   files = {};
   uploads = [];
+  gates = {};
+  downloads = [];
   onUpload = () => ({ status: 500, json: {} });
 });
 
@@ -112,6 +118,17 @@ const applied = (n, extra = {}) => ({
     ...extra,
   },
 });
+
+// Holds GETs of a file until the returned release() is called.
+function gate(name) {
+  let release;
+  gates[name] = new Promise((resolve) => (release = resolve));
+  return release;
+}
+
+const until = async (condition) => {
+  while (!condition()) await new Promise((r) => setTimeout(r, 10));
+};
 
 async function checkedOut() {
   checkOut();
@@ -178,6 +195,22 @@ test("pulling again replaces what changed in GrowthX and keeps an article with e
     /article\.md has edits that aren't checked in and changed in GrowthX too/,
   );
   assert.equal(readState(dir).files["article.md"].base_version, "v0"); // still the base the edit was made on
+});
+
+test("an edit made while the download is in flight is kept, not replaced", async () => {
+  await checkedOut();
+  checkOut({ article: `${ARTICLE_V0}\nA GrowthX edit.\n`, baseVersion: "v5" });
+  const release = gate("article.md");
+  const pulling = pull(dir, { tool: "check_out_page_brief" });
+  await until(() => downloads.includes("article.md"));
+
+  writeArticle(`${ARTICLE_V0}\nA local edit.\n`);
+  release();
+  const result = await pulling;
+
+  assert.equal(article(), `${ARTICLE_V0}\nA local edit.\n`);
+  assert.match(result.message, /article\.md has edits that aren't checked in/);
+  assert.equal(readState(dir).files["article.md"].base_version, "v0");
 });
 
 // --- check-in ------------------------------------------------------------------------------
