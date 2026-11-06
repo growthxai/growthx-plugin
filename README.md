@@ -90,7 +90,7 @@ Each skill's description carries the asks that start it, so people ask in their 
 
 ## The working folder
 
-`check_out_page_brief` returns a manifest of files (path, signed link, sha256, bytes) and an upload link for `article.md`. The `page-creation-write-article` skill saves that JSON to `<folder>/.growthx/checkout.json` and runs the pull script; after every edit to `article.md` the hook runs the check-in script.
+`check_out_page_brief` returns a manifest of files (path, link and token, sha256, bytes) and an upload link and token for `article.md`. The `page-creation-write-article` skill saves that JSON to `<folder>/.growthx/checkout.json` and runs the pull script; after every edit to `article.md` the hook runs the check-in script.
 
 ```
 skills/page-creation-write-article/scripts/
@@ -102,7 +102,8 @@ skills/page-creation-write-article/scripts/
 
 What the scripts keep in the folder:
 
-- `.growthx/state.json`: the record, the check-out tool, and per file its hash, size, the hash the manifest listed, and for editable files the `base_version`, the upload link and the hash GrowthX last accepted. The upload link and `base_version` are saved together after each check-in.
+- `.growthx/state.json`: the record, the check-out tool, and per file its hash, size, the hash the manifest listed, its link and token, and for editable files the `base_version`, the upload link and token and the hash GrowthX last accepted. The upload link, its token and `base_version` are saved together after each check-in.
+- `.growthx/.gitignore`: `*`, written when missing, so a folder checked out inside a git repository never commits its state.
 - `.growthx/renew.json`: written on a 410, one entry per expired file under `files.<path>` (`record_type`, `record_id`, `path`, `base_version`, `tool`); a renewal removes only its own file's entry. The script holds no MCP credentials: the skill renews through that tool with `base_version_id: base_version`, runs the pull with `--renew`, and the check-in retries once. When the renewed link expires too, it stays with `renewal_failed: true`: check-ins exit 12 without uploading until the person checks the record out again and the skill renews the same way.
 - `.growthx/merged/<path>`: written when a check-in answers `merged: true` while the file changed during the upload. Uploads of that file wait until the skill carries GrowthX's sections in and deletes the merged copy. When the file didn't change, the merged text replaces it in place.
 - `.growthx/locks/`: one upload in flight per file. A save made during an upload waits for it, then uploads against the base it returned.
@@ -111,11 +112,27 @@ Check-in exit codes: 0 done or nothing to check in, 1 error (refused or unreacha
 
 ### What the scripts expect from GrowthX
 
-The upload is a `PUT` of the file's Markdown to its upload link (`?confirm=true` added on `--confirm`). The scripts read:
+Every file has one URL, `https://<host>/mcp/file`, and a token per file and purpose.
 
-- 200 with JSON: `text` (the check-in response), `upload_url` and `base_version` for the next upload, `merged: true` with `merged_url` or `article_url` when GrowthX kept sections changed there, `preview: true` when nothing was applied. An applied answer without `upload_url` and `base_version` (or `merged: true` without its link) exits 1 and keeps the previous link and base.
-- Errors as JSON `{ "error": { "code", "message" } }` (`{ "code", "message" }` also works): 409 `document_changed` is retried with the same upload up to three times; 410 `link_expired` starts the renewal; 403, 409, 413 and 422 report their code.
-- Downloads: 200 with the file's bytes, 404 for an expired or revoked link. `article.md` must match its manifest hash exactly; other files render live and may differ.
+- Download: `GET` with `Authorization: Bearer <token>`.
+- Upload: `PUT` with `Authorization: Bearer <upload_token>`, the file's raw Markdown as the body, `Content-Type: text/markdown`, at most 2 MB. `?confirm=true` is added on `--confirm`, after a preview.
+- GrowthX never reads a token from the URL or its query, and the scripts never put one there.
+
+Tokens are secrets. The scripts keep them in `.growthx/state.json` beside their URLs, send them only in the `Authorization` header, and never write one to a message, a recovery command, `renew.json` or a log.
+
+Fields the scripts read:
+
+- Every manifest entry (`check_out_document`, `check_out_page_brief`, `check_out_context` files, folder entries, `competitors.md`): `url`, `token`, `sha256`, `bytes`. An editable entry adds `upload_url`, `upload_token`, `base_version`, `content_hash` and `document_id`. `check_out_page_brief` also carries `upload_url` and `upload_token` at the top level, for `article.md`.
+- A check-in answer, 200 with JSON: `text` (the check-in response), `upload_url`, `upload_token`, `base_version` and `content_hash` for the next upload; `preview: true` when nothing was applied. When GrowthX kept sections changed there: `merged: true` with `merged_url` and `merged_token`, and for a page brief also `article_url` and `article_token` (the same pair), fetched with a `GET` and that token. An applied answer without `upload_url`, `upload_token` and `base_version`, or `merged: true` without its link and token, exits 1 and keeps the previous link, token and base.
+- `show_document` returns `download_url` and `download_token`, fetched the same way.
+
+Errors, with bodies `{ "error": { "code", "message" } }`:
+
+- 401 `token_required`: the request had no Bearer header. The saved check-out result lost its tokens; the scripts say so and keep the file.
+- `GET` with an invalid, expired or wrong-purpose token, or after access was removed: 404 with an empty body. The pull reports the file and keeps the check-out result for a retry. `article.md` must match its manifest hash exactly; other files render live and may differ.
+- `PUT` with an invalid, expired or wrong-purpose token: 410 `link_expired`, also when the base version was rewritten since the token was minted. It starts the renewal.
+- 429 `rate_limited` with `Retry-After: 60`: not retried. A pull stops and keeps the check-out result, a check-in keeps the file pending, and both say how many seconds to wait.
+- 409 `document_changed` (with `content_hash`) is retried with the same upload up to three times; 403 `permission_denied`, 409 `owner_busy` and `document_locked`, 413 `payload_too_large` and 422 `markdown_parse_failed` report their code.
 
 ## Tests
 
