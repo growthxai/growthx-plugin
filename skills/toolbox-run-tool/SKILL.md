@@ -1,6 +1,6 @@
 ---
 name: toolbox-run-tool
-description: Runs the GrowthX Toolbox on a piece written outside a brief: sourced research, a chart, a cover, a copy edit. Use for "research this for my newsletter", "make a chart of this", "copy edit this post".
+description: 'Runs the GrowthX Toolbox on a piece written outside a brief: sourced research, a chart, a cover, a copy edit. Use for "research this for my newsletter", "make a chart of this", "copy edit this post".'
 ---
 
 # Toolbox: the tools for a piece outside a brief

@@ -1,6 +1,6 @@
 ---
 name: context-update-documents
-description: Keeps GrowthX Context current: foundation documents (Company Overview, ICP), personas, competitors. Use for "update our ICP", "add a persona", "any new competitors?", "review our Context".
+description: 'Keeps GrowthX Context current: foundation documents (Company Overview, ICP), personas, competitors. Use for "update our ICP", "add a persona", "any new competitors?", "review our Context".'
 ---
 
 # Update the Context: what steers every article

@@ -1,6 +1,6 @@
 ---
 name: growthx
-description: Routes a GrowthX request to its job and holds the rules every GrowthX tool call follows (workspace, links back to GrowthX, run handles, risky actions, error codes). Use whenever the person mentions GrowthX or their content program without naming a job, or asks "what can GrowthX do here", "which workspace", "what's running", "is my draft done yet", and before the first GrowthX tool call of a session.
+description: Routes a GrowthX request to its job and holds the rules every GrowthX call follows. Use when GrowthX comes up with no job named, for "which workspace" or "what is running", and before the first call.
 ---
 
 # GrowthX
