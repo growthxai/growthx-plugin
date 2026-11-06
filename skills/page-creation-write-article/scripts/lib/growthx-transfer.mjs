@@ -547,8 +547,14 @@ const SEVERITY = [
 
 // Checks in the named files, or every editable file whose bytes differ from what GrowthX last
 // accepted. One upload in flight per file: a call for a file already uploading waits for it,
-// then uploads against the base that upload returned.
+// then uploads against the base that upload returned. `confirm` is the person's yes to one
+// file's preview, so it names that file.
 export async function checkIn(dir, options = {}) {
+  if (options.confirm && !options.paths?.length) {
+    throw new Error(
+      "--confirm needs the file the person agreed to: growthx-checkin.mjs <folder> <file> --confirm",
+    );
+  }
   const state = readState(dir);
   const targets = options.paths?.length
     ? options.paths
@@ -636,7 +642,9 @@ async function uploadUnderLock(dir, rel, options) {
       message: `${rel}: nothing new to check in.`,
     };
 
-  const url = options.confirm ? withConfirm(file.upload_url) : file.upload_url;
+  // Confirm applies only the bytes the person saw previewed; anything else previews again.
+  const confirm = options.confirm && file.previewed_sha256 === sent;
+  const url = confirm ? withConfirm(file.upload_url) : file.upload_url;
   for (let attempt = 1; ; attempt += 1) {
     let response;
     try {
@@ -652,12 +660,7 @@ async function uploadUnderLock(dir, rel, options) {
     const body = await readBody(response);
 
     if (response.ok) {
-      if (body.json?.preview) {
-        return {
-          code: EXIT.PREVIEW,
-          message: `${responseText(body.json)}\nNothing changed. Once the person agrees, check ${rel} in again with --confirm.`,
-        };
-      }
+      if (body.json?.preview) return previewed(dir, rel, sent, body.json);
       return applied(dir, rel, bytes, sent, body.json || {});
     }
     if (response.status === 410) return expired(dir, rel, file);
@@ -685,6 +688,20 @@ async function uploadUnderLock(dir, rel, options) {
       error_code: code,
     };
   }
+}
+
+// A risky document answers a preview and applies nothing. The person reads it and decides;
+// only their yes in this conversation sends the same bytes again with --confirm.
+async function previewed(dir, rel, sent, json) {
+  await updateState(dir, (s) => {
+    s.files[rel].previewed_sha256 = sent;
+  });
+  return {
+    code: EXIT.PREVIEW,
+    message:
+      `${responseText(json)}\nNothing changed in GrowthX. Show the person this preview and ask whether to apply it; ` +
+      `only on their yes in this conversation, run ${scriptCommand("growthx-checkin.mjs", dir, rel, "--confirm")}.`,
+  };
 }
 
 async function applied(dir, rel, bytes, sent, json) {
@@ -722,6 +739,7 @@ async function applied(dir, rel, bytes, sent, json) {
       checked_in_sha256: sent,
       renewed: false,
     });
+    delete s.files[rel].previewed_sha256;
     s.last_check_in = {
       path: rel,
       at: new Date().toISOString(),
@@ -760,6 +778,7 @@ async function finishMerge(dir, rel, pending) {
     if (unchanged)
       Object.assign(file, { sha256: mergedSha, bytes: merged.length });
     delete file.pending_merge;
+    delete file.previewed_sha256;
     s.last_check_in = {
       path: rel,
       at: new Date().toISOString(),
@@ -890,7 +909,12 @@ export async function runHook(input, options = {}) {
 
   let result;
   try {
-    result = await checkIn(dir, { ...options, paths: ["article.md"] });
+    // Never confirm: a preview goes to the person, whose yes runs the check-in with --confirm.
+    result = await checkIn(dir, {
+      ...options,
+      confirm: false,
+      paths: ["article.md"],
+    });
   } catch (error) {
     result = {
       code: EXIT.ERROR,

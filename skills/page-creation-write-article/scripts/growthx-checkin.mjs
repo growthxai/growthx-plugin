@@ -3,7 +3,7 @@
 //
 //   node growthx-checkin.mjs <dir>                 every editable file that changed since GrowthX last accepted it
 //   node growthx-checkin.mjs <dir> article.md      one file
-//   node growthx-checkin.mjs <dir> <file> --confirm   apply an upload that answered a preview
+//   node growthx-checkin.mjs <dir> <file> --confirm   the person said yes to that file's preview: apply it
 //
 // Exit codes: 0 done (or nothing to check in), 1 error, 10 link expired (see .growthx/renew.json),
 // 11 held (a merged copy waits in .growthx/merged/), 12 the renewed link expired too, 13 preview only.

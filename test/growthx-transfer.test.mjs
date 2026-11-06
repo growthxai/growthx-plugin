@@ -336,28 +336,80 @@ test("a refused upload reports the server's code and keeps the link", async () =
   );
 });
 
-test("a preview answer changes nothing until --confirm", async () => {
+// A risky document (a foundation document) answers a preview unless the upload says confirm.
+const previewOrApply = (url) =>
+  url.searchParams.get("confirm") === "true"
+    ? applied(2)
+    : {
+        status: 200,
+        json: {
+          preview: true,
+          text: 'Preview, nothing changed.\n1 section changes: "Why pilots stall".',
+        },
+      };
+
+test("a risky upload answers a preview, applies nothing and never confirms by itself", async () => {
   await checkedOut();
-  onUpload = (url) =>
-    url.searchParams.get("confirm") === "true"
-      ? applied(2)
-      : {
-          status: 200,
-          json: {
-            preview: true,
-            text: 'Preview, nothing changed.\n1 section changes: "Why pilots stall".',
-          },
-        };
-  writeArticle(`${ARTICLE_V0}\nMore.\n`);
+  onUpload = previewOrApply;
+  const edited = `${ARTICLE_V0}\nMore.\n`;
+  writeArticle(edited);
+
   const preview = await checkIn(dir, { paths: ["article.md"] });
   assert.equal(preview.code, EXIT.PREVIEW);
-  assert.equal(readState(dir).files["article.md"].base_version, "v0");
-  const confirmed = await checkIn(dir, {
-    paths: ["article.md"],
-    confirm: true,
+  assert.match(preview.message, /Preview, nothing changed/);
+  assert.match(preview.message, /Show the person this preview and ask/);
+  assert.match(preview.message, /only on their yes in this conversation/);
+  assert.doesNotMatch(preview.message, /^Checked in/m);
+
+  // The hook surfaces the same preview and claims no check-in.
+  const hooked = await runHook({
+    tool_input: { file_path: path.join(dir, "article.md") },
   });
+  assert.equal(hooked.code, EXIT.PREVIEW);
+  assert.match(
+    hooked.output.hookSpecificOutput.additionalContext,
+    /Preview, nothing changed[\s\S]*Show the person this preview and ask/,
+  );
+  assert.equal(hooked.output.systemMessage, undefined);
+
+  // Even a hook call carrying confirm sends none: only the person's explicit check-in does.
+  await runHook(
+    { tool_input: { file_path: path.join(dir, "article.md") } },
+    { confirm: true },
+  );
+  assert.ok(uploads.every((u) => !u.path.includes("confirm")));
+  const file = readState(dir).files["article.md"];
+  assert.equal(file.base_version, "v0");
+  assert.equal(file.upload_url, `${base}/upload/1`);
+  assert.equal(file.checked_in_sha256, sha256(ARTICLE_V0));
+
+  // The person says yes: the explicit --confirm check-in applies what was previewed.
+  const confirmed = await checkIn(dir, { paths: ["article.md"], confirm: true });
   assert.equal(confirmed.code, EXIT.OK);
   assert.equal(uploads.at(-1).path, "/upload/1?confirm=true");
+  assert.equal(uploads.at(-1).body, edited);
+  assert.equal(readState(dir).files["article.md"].checked_in_sha256, sha256(edited));
+});
+
+test("--confirm applies only the text that was previewed; a later edit previews again", async () => {
+  await checkedOut();
+  onUpload = previewOrApply;
+  writeArticle(`${ARTICLE_V0}\nMore.\n`);
+  assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.PREVIEW);
+
+  writeArticle(`${ARTICLE_V0}\nMore, edited after the preview.\n`);
+  const again = await checkIn(dir, { paths: ["article.md"], confirm: true });
+  assert.equal(again.code, EXIT.PREVIEW);
+  assert.ok(uploads.every((u) => !u.path.includes("confirm")));
+  assert.equal(readState(dir).files["article.md"].base_version, "v0");
+});
+
+test("--confirm without the file the person agreed to is refused", async () => {
+  await checkedOut();
+  onUpload = previewOrApply;
+  writeArticle(`${ARTICLE_V0}\nMore.\n`);
+  await assert.rejects(checkIn(dir, { confirm: true }), /--confirm needs the file/);
+  assert.equal(uploads.length, 0);
 });
 
 // --- AC13: one upload in flight per file ---------------------------------------------------
