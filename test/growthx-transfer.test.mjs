@@ -583,7 +583,7 @@ test("AC15: a 410 writes renew.json, the renewal keeps the saved base, and the r
   assert.equal(expired.code, EXIT.RENEW);
   const renew = JSON.parse(
     fs.readFileSync(path.join(dir, ".growthx/renew.json"), "utf8"),
-  );
+  ).files["article.md"];
   assert.deepEqual(renew, {
     record_type: "PageBrief",
     record_id: "brief-1",
@@ -614,6 +614,106 @@ test("AC15: a 410 writes renew.json, the renewal keeps the saved base, and the r
   assert.equal(retried.code, EXIT.OK);
   assert.equal(uploads.at(-1).path, "/upload/7");
   assert.equal(readState(dir).files["article.md"].renewed, false);
+});
+
+// A Context folder: two editable documents, each renewed on its own through check_out_document.
+async function contextCheckedOut() {
+  files["icp.md"] = "# ICP\n\nWho we sell to.\n";
+  files["overview.md"] = "# Overview\n\nAcme checks things.\n";
+  const entry = (name, id) => ({
+    path: name,
+    url: `${base}/files/${name}`,
+    sha256: sha256(files[name]),
+    bytes: Buffer.byteLength(files[name]),
+    document_id: id,
+    base_version: "b0",
+    upload_url: `${base}/upload/${id}`,
+  });
+  fs.mkdirSync(path.join(dir, ".growthx"), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, ".growthx/checkout.json"),
+    JSON.stringify({
+      workspace: "acme",
+      files: [entry("icp.md", "icp"), entry("overview.md", "ov")],
+    }),
+  );
+  assert.equal((await pull(dir, { tool: "check_out_context" })).code, EXIT.OK);
+}
+
+// What check_out_document answers for one document, renewed on the saved base.
+function documentRenewal(id, name, uploadPath) {
+  fs.writeFileSync(
+    path.join(dir, ".growthx/checkout.json"),
+    JSON.stringify({
+      path: "content.md",
+      url: `${base}/files/${name}`,
+      sha256: sha256(files[name]),
+      document_id: id,
+      base_version: "b0",
+      upload_url: `${base}${uploadPath}`,
+    }),
+  );
+}
+
+const renewals = () => {
+  const file = path.join(dir, ".growthx/renew.json");
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+};
+
+test("two expired documents each keep their renewal until it is renewed", async () => {
+  await contextCheckedOut();
+  onUpload = (url) =>
+    url.pathname.endsWith("-2")
+      ? applied(2)
+      : { status: 410, json: { error: { code: "link_expired" } } };
+  fs.appendFileSync(path.join(dir, "icp.md"), "Mid-market teams.\n");
+  fs.appendFileSync(path.join(dir, "overview.md"), "And more.\n");
+
+  assert.equal((await checkIn(dir)).code, EXIT.RENEW);
+  assert.deepEqual(Object.keys(renewals().files).sort(), ["icp.md", "overview.md"]);
+  assert.equal(renewals().files["icp.md"].record_id, "icp");
+  assert.equal(renewals().files["overview.md"].record_id, "ov");
+
+  documentRenewal("icp", "icp.md", "/upload/icp-2");
+  assert.equal((await pull(dir, { renew: true })).code, EXIT.OK);
+  assert.deepEqual(Object.keys(renewals().files), ["overview.md"]);
+  assert.equal((await checkIn(dir, { paths: ["icp.md"] })).code, EXIT.OK);
+  assert.equal(uploads.at(-1).path, "/upload/icp-2");
+
+  // overview.md still waits for its own renewal and uploads nothing until then.
+  const sent = uploads.length;
+  assert.equal((await checkIn(dir, { paths: ["overview.md"] })).code, EXIT.RENEW);
+  assert.equal(uploads.length, sent);
+
+  documentRenewal("ov", "overview.md", "/upload/ov-2");
+  assert.equal((await pull(dir, { renew: true })).code, EXIT.OK);
+  assert.equal(renewals(), null);
+  assert.equal((await checkIn(dir, { paths: ["overview.md"] })).code, EXIT.OK);
+  assert.equal(uploads.at(-1).path, "/upload/ov-2");
+});
+
+test("a failed renewal stays marked when another document expires", async () => {
+  await contextCheckedOut();
+  onUpload = () => ({ status: 410, json: { error: { code: "link_expired" } } });
+  fs.appendFileSync(path.join(dir, "icp.md"), "Mid-market teams.\n");
+  assert.equal((await checkIn(dir, { paths: ["icp.md"] })).code, EXIT.RENEW);
+  documentRenewal("icp", "icp.md", "/upload/icp-x");
+  await pull(dir, { renew: true });
+  assert.equal(
+    (await checkIn(dir, { paths: ["icp.md"] })).code,
+    EXIT.RENEWAL_FAILED,
+  );
+
+  fs.appendFileSync(path.join(dir, "overview.md"), "And more.\n");
+  assert.equal((await checkIn(dir, { paths: ["overview.md"] })).code, EXIT.RENEW);
+  assert.equal(renewals().files["icp.md"].renewal_failed, true);
+
+  const sent = uploads.length;
+  assert.equal(
+    (await checkIn(dir, { paths: ["icp.md"] })).code,
+    EXIT.RENEWAL_FAILED,
+  );
+  assert.equal(uploads.length, sent, "the failed renewal doesn't upload again");
 });
 
 test("the recovery commands pass a folder name with $(...) and backticks through the shell as is", async () => {
@@ -654,7 +754,7 @@ test("AC15b: after a check-in, a renewal uses the base the file was last checked
   await checkIn(dir, { paths: ["article.md"] });
   const renew = JSON.parse(
     fs.readFileSync(path.join(dir, ".growthx/renew.json"), "utf8"),
-  );
+  ).files["article.md"];
   assert.equal(renew.base_version, "v1");
 });
 

@@ -226,6 +226,34 @@ async function updateState(dir, mutate, { create = false } = {}) {
   return result.value;
 }
 
+// renew.json holds one renewal handoff per expired file, by path: { files: { <path>: handoff } }.
+// An older folder's renew.json is the one handoff itself.
+function readRenewals(dir) {
+  const file = metaPaths(dir).renew;
+  if (!fs.existsSync(file)) return {};
+  const json = readJson(file);
+  if (json.files) return json.files;
+  return json.path ? { [json.path]: json } : {};
+}
+
+// Adds or removes one file's handoff under a lock, so two expirations keep both; the file goes
+// once no handoff is left.
+async function updateRenewals(dir, mutate) {
+  const { locks, renew } = metaPaths(dir);
+  const result = await withLock(
+    path.join(locks, "renew.lock"),
+    { waitMs: 15_000, staleMs: 60_000 },
+    () => {
+      const files = readRenewals(dir);
+      mutate(files);
+      if (Object.keys(files).length) writeJsonAtomic(renew, { files });
+      else fs.rmSync(renew, { force: true });
+    },
+  );
+  if (!result.acquired)
+    throw new Error(`Timed out waiting to update ${META_DIR}/renew.json.`);
+}
+
 // ---------------------------------------------------------------------------------------------
 // HTTP
 
@@ -531,20 +559,26 @@ async function download(entry, rel) {
 // upload link for the expired file only; the local file is kept and nothing is downloaded.
 // It also recovers a renewal that failed (exit 12), once the person checks the record out again.
 async function renewLinks(dir, manifest, manifestFile) {
-  const paths = metaPaths(dir);
-  if (!fs.existsSync(paths.renew)) {
+  const renewals = readRenewals(dir);
+  const pending = Object.values(renewals);
+  if (!pending.length) {
     throw new Error(
       `No ${META_DIR}/renew.json: there is no expired link to renew.`,
     );
   }
-  const renewal = readJson(paths.renew);
   const entries = manifestEntries(manifest);
-  const entry =
-    entries.find((e) => e.path === renewal.path) ||
-    (entries.length === 1 ? entries[0] : null);
+  // A renewal answers for one expired file: by its path, by its document, or the only one waiting.
+  let entry = entries.find((e) => renewals[e.path]);
+  let renewal = entry && renewals[entry.path];
+  if (!renewal) {
+    const documentId = entries.length === 1 && (entries[0].document_id || manifest.document_id);
+    renewal = documentId && pending.find((r) => String(r.record_id) === String(documentId));
+    if (!renewal && entries.length === 1 && pending.length === 1) renewal = pending[0];
+    entry = renewal && entries[0];
+  }
   if (!entry?.upload_url) {
     throw new Error(
-      `The renewal result has no upload link for ${renewal.path}.`,
+      `The renewal result has no upload link for ${renewal?.path || pending.map((r) => r.path).join(", ")}.`,
     );
   }
   if (
@@ -564,7 +598,9 @@ async function renewLinks(dir, manifest, manifestFile) {
       renewed: true, // one try: if this link expires too, the check-in exits RENEWAL_FAILED
     });
   });
-  fs.rmSync(paths.renew, { force: true });
+  await updateRenewals(dir, (files) => {
+    delete files[renewal.path];
+  });
   fs.rmSync(manifestFile, { force: true });
   return {
     code: EXIT.OK,
@@ -655,8 +691,8 @@ async function uploadUnderLock(dir, rel, options) {
   }
 
   if (fs.existsSync(paths.merged(rel))) return held(dir, rel);
-  const renewal = fs.existsSync(paths.renew) ? readJson(paths.renew) : null;
-  if (renewal?.path === rel) {
+  const renewal = readRenewals(dir)[rel];
+  if (renewal) {
     return renewal.renewal_failed
       ? renewalFailed(dir, rel, renewal)
       : renewalNeeded(dir, rel, renewal);
@@ -862,7 +898,9 @@ async function expired(dir, rel, file) {
   // A renewed link that expired too: renew.json stays, marked, so check-ins stop retrying on
   // their own and the person's renewal still has the saved base to renew against.
   if (file.renewed) handoff.renewal_failed = true;
-  writeJsonAtomic(metaPaths(dir).renew, handoff);
+  await updateRenewals(dir, (files) => {
+    files[rel] = handoff;
+  });
   await updateState(dir, (s) => {
     s.last_check_in = {
       path: rel,
