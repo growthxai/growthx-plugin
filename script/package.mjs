@@ -191,6 +191,8 @@ export function build({
     path.join(pluginDir, "plugin.json"),
     `${JSON.stringify(manifest, null, 2)}\n`,
   );
+  // Scans every file the package holds, plugin.json included, so it runs once all are written.
+  checkFiles(pluginDir, { fail });
 
   let zipPath = null;
   if (zip && errors.length === 0 && !(release && warnings.length))
@@ -342,7 +344,6 @@ function validate({ pluginDir, manifest, servers, todo, fail, warn }) {
   }
 
   checkSkills(pluginDir, manifest.name, { fail, warn });
-  checkFiles(pluginDir, { fail });
 }
 
 function checkText(value, label, max, { fail, warn, multiline = false }) {

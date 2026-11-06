@@ -201,6 +201,19 @@ test("a secret in a skill file fails", () => {
   );
 });
 
+test("a secret in openai.json metadata fails, because the generated plugin.json is scanned", () => {
+  const root = fixture({
+    openai: {
+      longDescription: `GrowthX runs a company's content program. ghp_${"a".repeat(36)}`,
+    },
+  });
+  const result = build({ root, zip: false });
+  assert.match(
+    result.errors.join("\n"),
+    /growthx\/plugin\.json looks like it holds a GitHub token/,
+  );
+});
+
 test("reads PNG dimensions from the header", () => {
   assert.deepEqual(pngSize(png(64, 48)), { width: 64, height: 48 });
   assert.equal(pngSize(Buffer.from("not a png")), null);
