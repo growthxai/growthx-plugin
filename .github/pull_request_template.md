@@ -4,13 +4,13 @@
 
 ## Version
 
-Bumped `version` in `plugin/.claude-plugin/plugin.json`: yes / no (nothing under `plugin/` changed)
+Bumped `version` in `plugin/.claude-plugin/plugin.json`: yes / no (nothing under `plugin/` and no `.claude-plugin/marketplace.json` change)
 
 ## How it was tested
 
 - [ ] `bin/test`
 - [ ] `bin/lint`
-- [ ] A real run of the changed skill in Claude Code (`claude --plugin-dir .`) or Codex, and what it did
+- [ ] A real run of the changed skill in Claude Code (`claude --plugin-dir plugin`) or Codex, and what it did
 
 ## Changed skills
 
