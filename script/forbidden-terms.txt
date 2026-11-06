@@ -18,6 +18,10 @@
 \bstaff[ -]only\b
 \bgrowthx staff\b
 growthx_employee
+# "who can" or "this role can't" points the reader at someone authorized; say the person can't
+# do it here and to ask their GrowthX team instead.
+\bwho (can|may)\b
+\bthis role can(no|')t\b
 
 # Client and demo workspace names. Examples use Acme. Add a client's name here when it comes up.
 \bcheckthat\b
