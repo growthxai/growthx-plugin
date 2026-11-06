@@ -103,7 +103,7 @@ skills/page-creation-write-article/scripts/
 What the scripts keep in the folder:
 
 - `.growthx/state.json`: the record, the check-out tool, and per file its hash, size, the hash the manifest listed, and for editable files the `base_version`, the upload link and the hash GrowthX last accepted. The upload link and `base_version` are saved together after each check-in.
-- `.growthx/renew.json`: written on a 410 (`record_type`, `record_id`, `path`, `base_version`, `tool`). The script holds no MCP credentials: the skill renews through that tool with `base_version_id: base_version`, runs the pull with `--renew`, and the check-in retries once.
+- `.growthx/renew.json`: written on a 410 (`record_type`, `record_id`, `path`, `base_version`, `tool`). The script holds no MCP credentials: the skill renews through that tool with `base_version_id: base_version`, runs the pull with `--renew`, and the check-in retries once. When the renewed link expires too, it stays with `renewal_failed: true`: check-ins exit 12 without uploading until the person checks the record out again and the skill renews the same way.
 - `.growthx/merged/<path>`: written when a check-in answers `merged: true` while the file changed during the upload. Uploads of that file wait until the skill carries GrowthX's sections in and deletes the merged copy. When the file didn't change, the merged text replaces it in place.
 - `.growthx/locks/`: one upload in flight per file. A save made during an upload waits for it, then uploads against the base it returned.
 

@@ -471,7 +471,8 @@ async function download(entry, rel) {
 
 // After a 410: the skill renewed through the check-out tool with the saved base. Take the new
 // upload link for the expired file only; the local file is kept and nothing is downloaded.
-function renewLinks(dir, manifest, manifestFile) {
+// It also recovers a renewal that failed (exit 12), once the person checks the record out again.
+async function renewLinks(dir, manifest, manifestFile) {
   const paths = metaPaths(dir);
   if (!fs.existsSync(paths.renew)) {
     throw new Error(
@@ -497,14 +498,14 @@ function renewLinks(dir, manifest, manifestFile) {
         `Call ${renewal.tool} again with base_version_id: "${renewal.base_version}".`,
     );
   }
-  const state = readState(dir);
-  const file = state.files[renewal.path];
-  Object.assign(file, {
-    upload_url: entry.upload_url,
-    url: entry.url || file.url,
-    renewed: true,
+  await updateState(dir, (state) => {
+    const file = state.files[renewal.path];
+    Object.assign(file, {
+      upload_url: entry.upload_url,
+      url: entry.url || file.url,
+      renewed: true, // one try: if this link expires too, the check-in exits RENEWAL_FAILED
+    });
   });
-  writeJsonAtomic(paths.state, state);
   fs.rmSync(paths.renew, { force: true });
   fs.rmSync(manifestFile, { force: true });
   return {
@@ -595,8 +596,12 @@ async function uploadUnderLock(dir, rel, options) {
   }
 
   if (fs.existsSync(paths.merged(rel))) return held(dir, rel);
-  if (fs.existsSync(paths.renew) && readJson(paths.renew).path === rel)
-    return renewalNeeded(dir, rel, readJson(paths.renew));
+  const renewal = fs.existsSync(paths.renew) ? readJson(paths.renew) : null;
+  if (renewal?.path === rel) {
+    return renewal.renewal_failed
+      ? renewalFailed(dir, rel, renewal)
+      : renewalNeeded(dir, rel, renewal);
+  }
 
   const bytes = readBytes(insideFolder(dir, rel));
   if (!bytes)
@@ -779,19 +784,6 @@ function held(dir, rel) {
 async function expired(dir, rel, file) {
   const state = readState(dir);
   const renewal = file.renewal || renewalFor(file, state);
-  if (file.renewed) {
-    await updateState(dir, (s) => {
-      s.last_check_in = {
-        path: rel,
-        at: new Date().toISOString(),
-        outcome: "renewal_failed",
-      };
-    });
-    return {
-      code: EXIT.RENEWAL_FAILED,
-      message: expiredSentence(renewal.tool, rel),
-    };
-  }
   const handoff = {
     record_type: renewal.record_type,
     record_id: renewal.record_id,
@@ -799,15 +791,20 @@ async function expired(dir, rel, file) {
     base_version: file.base_version,
     tool: renewal.tool,
   };
+  // A renewed link that expired too: renew.json stays, marked, so check-ins stop retrying on
+  // their own and the person's renewal still has the saved base to renew against.
+  if (file.renewed) handoff.renewal_failed = true;
   writeJsonAtomic(metaPaths(dir).renew, handoff);
   await updateState(dir, (s) => {
     s.last_check_in = {
       path: rel,
       at: new Date().toISOString(),
-      outcome: "expired",
+      outcome: file.renewed ? "renewal_failed" : "expired",
     };
   });
-  return renewalNeeded(dir, rel, handoff);
+  return file.renewed
+    ? renewalFailed(dir, rel, handoff)
+    : renewalNeeded(dir, rel, handoff);
 }
 
 // The expired-link sentence: what the person reads only when the renewal itself fails.
@@ -816,17 +813,35 @@ export function expiredSentence(tool, rel) {
   return `This upload link has expired. Check ${noun} out again with ${tool}; ${rel} in your folder is kept.`;
 }
 
-function renewalNeeded(dir, rel, handoff) {
+// The calls that renew a link on the saved base, so the local file stays the edit it is.
+function renewalSteps(dir, rel, handoff) {
   const idArgument = CHECK_OUT_TOOLS[handoff.tool]?.idArgument || "id";
   const checkout = path.join(dir, META_DIR, "checkout.json");
+  return (
+    `call ${handoff.tool} with ${idArgument}: "${handoff.record_id}" and base_version_id: "${handoff.base_version}", ` +
+    `save its whole JSON result to ${checkout}, ` +
+    `run ${scriptCommand("growthx-pull.mjs", JSON.stringify(dir), "--renew")}, then ` +
+    `${scriptCommand("growthx-checkin.mjs", JSON.stringify(dir), JSON.stringify(rel))}.`
+  );
+}
+
+function renewalNeeded(dir, rel, handoff) {
   return {
     code: EXIT.RENEW,
     message:
-      `The upload link for ${rel} has expired. Renew it without asking the person: call ${handoff.tool} with ` +
-      `${idArgument}: "${handoff.record_id}" and base_version_id: "${handoff.base_version}", save its whole JSON result to ${checkout}, ` +
-      `run ${scriptCommand("growthx-pull.mjs", JSON.stringify(dir), "--renew")}, then ` +
-      `${scriptCommand("growthx-checkin.mjs", JSON.stringify(dir), JSON.stringify(rel))}. ` +
+      `The upload link for ${rel} has expired. Renew it without asking the person: ${renewalSteps(dir, rel, handoff)} ` +
       `If the renewal fails, tell the person: "${expiredSentence(handoff.tool, rel)}"`,
+  };
+}
+
+// The first line is for the person; the rest is the recovery once they check the record out again.
+function renewalFailed(dir, rel, handoff) {
+  return {
+    code: EXIT.RENEWAL_FAILED,
+    message:
+      `${expiredSentence(handoff.tool, rel)}\n` +
+      `Don't renew again until the person asks. When they check it out again, renew on the saved base so ${rel} is kept: ` +
+      renewalSteps(dir, rel, handoff),
   };
 }
 

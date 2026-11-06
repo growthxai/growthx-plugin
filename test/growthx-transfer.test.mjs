@@ -536,7 +536,7 @@ test("when the renewed link expires too, the person reads the expired-link sente
   const failed = await checkIn(dir, { paths: ["article.md"] });
   assert.equal(failed.code, EXIT.RENEWAL_FAILED);
   assert.equal(
-    failed.message,
+    failed.message.split("\n")[0],
     "This upload link has expired. Check the brief out again with check_out_page_brief; article.md in your folder is kept.",
   );
   assert.equal(
@@ -558,6 +558,47 @@ test("an unreachable GrowthX names the network setting and keeps the file for th
   assert.equal(result.code, EXIT.ERROR);
   assert.match(result.message, /network access to os\.growthx\.ai/);
   assert.equal(readState(dir).last_check_in.outcome, "unreachable");
+});
+
+test("after the renewed link expires too, a renewal on the saved base recovers and the edit lands", async () => {
+  await checkedOut();
+  onUpload = (url) =>
+    url.pathname === "/upload/9"
+      ? applied(9)
+      : { status: 410, json: { error: { code: "link_expired" } } };
+  const edited = `${ARTICLE_V0}\nA1\n`;
+  writeArticle(edited);
+  await checkIn(dir, { paths: ["article.md"] });
+  checkOut({ baseVersion: "v0", uploadPath: "/upload/7" });
+  await pull(dir, { renew: true });
+  const failed = await checkIn(dir, { paths: ["article.md"] });
+  assert.equal(failed.code, EXIT.RENEWAL_FAILED);
+  assert.match(
+    failed.message,
+    /call check_out_page_brief with page_brief_id: "brief-1" and base_version_id: "v0".*--renew/s,
+  );
+
+  // Until the person's renewal, check-ins say the same and upload nothing.
+  const uploaded = uploads.length;
+  assert.equal(
+    (await checkIn(dir, { paths: ["article.md"] })).code,
+    EXIT.RENEWAL_FAILED,
+  );
+  assert.equal(uploads.length, uploaded);
+
+  // The person checks the brief out again: the renewal on the saved base keeps the edit.
+  checkOut({ baseVersion: "v0", uploadPath: "/upload/9" });
+  assert.equal((await pull(dir, { renew: true })).code, EXIT.OK);
+  assert.equal(article(), edited);
+  assert.ok(!fs.existsSync(path.join(dir, ".growthx/renew.json")));
+
+  const landed = await checkIn(dir, { paths: ["article.md"] });
+  assert.equal(landed.code, EXIT.OK, landed.message);
+  assert.equal(uploads.at(-1).path, "/upload/9");
+  assert.equal(uploads.at(-1).body, edited);
+  const file = readState(dir).files["article.md"];
+  assert.equal(file.renewed, false);
+  assert.equal(file.checked_in_sha256, sha256(edited));
 });
 
 // --- the hook ------------------------------------------------------------------------------
