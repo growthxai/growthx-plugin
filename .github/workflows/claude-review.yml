@@ -1,19 +1,18 @@
-# Thin shim: the reviewer lives in growthxai/ci-reviews. It takes no source inputs; the review
-# discovers its own context from the repo, so .claude/CLAUDE.md's "Reviewing changes" section is what
-# routes it. Keep that section current: it is the only pointer.
 name: Claude Review
+
+# Thin shim: the reviewer lives in growthxai/ci-review-rb, the same one atlas runs. It reads the
+# base branch's .claude/CLAUDE.md, whose "Reviewing changes" section routes it: keep that section
+# current, it is the only pointer.
+
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 jobs:
   review:
-    uses: growthxai/ci-reviews/.github/workflows/review.yml@main
+    uses: growthxai/ci-review-rb/.github/workflows/review.yml@main
     secrets: inherit
     permissions:
       contents: read
-      pull-requests: write
       issues: write
-      # A called workflow cannot request more than the caller grants, and review.yml needs this
-      # to tell a superseded run from a timeout.
-      actions: read
+      pull-requests: write
