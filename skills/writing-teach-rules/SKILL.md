@@ -23,7 +23,7 @@ The person may drop some ("Yes, skip 3"). That answer prepares the preview; it a
 
 ## Send them
 
-1. Call `submit_writing_corrections` with the workspace and one entry per correction the person kept: what the person wrote (`user_text`), what it replaced (`model_text`), and the rule it suggests (`proposed_rule`); add `genre` when the correction holds only for one kind of piece. It answers a preview: show it to the person as it came back and ask whether to teach it.
+1. Call `submit_writing_corrections` with the workspace, a `session_ref` for this editing session (the same one if you send the list again), and one entry per correction the person kept. Each entry needs `ref` (your id for it, unique in the session), `user_text` (what the person said or wrote: the teaching), `standing` (true when it should hold beyond this piece; a fix for this piece only isn't sent) and `instruction` (true when the person stated the preference, false when you inferred it from their edits). Add `model_text` (what they corrected), `replacement` and `proposed_rule` when you have them, and `genre` when the correction holds only for one kind of piece. It answers a preview: show it to the person as it came back and ask whether to teach it.
 2. Only after the person says yes to that preview, in this conversation, call it again with the same corrections and `confirm: true`. Keep the `event_key` it returns. A no, or a change to the list, applies nothing; a changed list previews again.
 3. Rules appear within minutes. Call `list_writing_rule_changes` with `event_key` and read `teaching.state`:
    - `pending`, `dispatching`, `dispatched`: the rules aren't written yet. Say so and check once more a little later.
