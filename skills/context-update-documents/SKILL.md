@@ -5,7 +5,7 @@ description: 'Keeps GrowthX Context current: foundation documents (Company Overv
 
 # Update the Context: what steers every article
 
-Read the `growthx` skill's rules first. A foundation document steers every article GrowthX writes, so a change to one is risky: show what changes and wait for the person's yes before it applies. Persona and competitor changes apply without the extra step.
+Read the `growthx` skill's rules first. A foundation document steers every article GrowthX writes, so a change to one is risky: show what changes and wait for the person's yes before it applies. Edits to a persona or competitor apply without the extra step; deleting a persona or archiving a competitor is risky too.
 
 ## Read
 
@@ -32,8 +32,8 @@ Pick the route by the size of the change:
 
 - A whole document, to create or replace it: `update_context_company_overview`, `update_context_product_features`, `update_context_ecosystem_map`, `update_context_ideal_customer_profile`. Read it first, keep what the person did not ask to change word for word, preview, and confirm on their yes.
 
-- Personas: `create_context_persona`, `update_context_persona`, `delete_context_persona`.
-- Competitors: `create_context_competitor` with its domain, `update_context_competitor`, `archive_context_competitor` and `restore_context_competitor`. Suggestions: `list_context_competitors` with stage `suggested`; accept one with `create_context_competitor` and its domain, dismiss one with `archive_context_competitor`.
+- Personas: `create_context_persona`, `update_context_persona`, `delete_context_persona`. A deletion is risky: show its preview and wait for the person's yes in this conversation before `confirm: true`.
+- Competitors: `create_context_competitor` with its domain, `update_context_competitor`, `archive_context_competitor` and `restore_context_competitor`. Suggestions: `list_context_competitors` with stage `suggested`; accept one with `create_context_competitor` and its domain, dismiss one with `archive_context_competitor`. An archive is risky: show its preview and wait for the person's yes in this conversation before `confirm: true`, even when they asked to archive it earlier.
 - Regenerate: `run_context_agent` regenerates a Context document; follow the run handle it returns.
 - Calibration samples: `create_writing_calibration_sample_note` leaves a note on a sample the person is reviewing.
 - Voice: the Voice Brief and its learned observations are edited in GrowthX, not through a tool. Give the person the `voice_brief_app_url` that `show_context_writing_guidelines` returns.
