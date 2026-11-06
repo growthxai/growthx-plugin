@@ -1,6 +1,7 @@
 // Tests for the check-out and check-in script against a stub GrowthX that serves files and
 // answers uploads the way GrowthX's upload links do. Run: bin/test
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -519,6 +520,32 @@ test("AC15: a 410 writes renew.json, the renewal keeps the saved base, and the r
   assert.equal(retried.code, EXIT.OK);
   assert.equal(uploads.at(-1).path, "/upload/7");
   assert.equal(readState(dir).files["article.md"].renewed, false);
+});
+
+test("the recovery commands pass a folder name with $(...) and backticks through the shell as is", async () => {
+  dir = path.join(dir, "acme $(touch pwned) `touch pwned2` it's");
+  fs.mkdirSync(dir);
+  await checkedOut();
+  onUpload = () => ({ status: 410, json: { error: { code: "link_expired" } } });
+  writeArticle(`${ARTICLE_V0}\nA1\n`);
+  const { message } = await checkIn(dir, { paths: ["article.md"] });
+  const [, pullCommand, checkinCommand] = message.match(
+    /run (node .+? --renew), then (node .+?)\. If the renewal fails/,
+  );
+
+  // The shell sees each command's arguments; printf stands in for node and prints them back.
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "shell-"));
+  const argsOf = (command) =>
+    execFileSync("sh", ["-c", command.replace(/^node /, "printf '%s\\n' ")], {
+      cwd: sandbox,
+      encoding: "utf8",
+    })
+      .trimEnd()
+      .split("\n");
+  assert.deepEqual(argsOf(pullCommand).slice(1), [dir, "--renew"]);
+  assert.deepEqual(argsOf(checkinCommand).slice(1), [dir, "article.md"]);
+  assert.match(argsOf(pullCommand)[0], /growthx-pull\.mjs$/);
+  assert.deepEqual(fs.readdirSync(sandbox), []);
 });
 
 test("AC15b: after a check-in, a renewal uses the base the file was last checked in against", async () => {

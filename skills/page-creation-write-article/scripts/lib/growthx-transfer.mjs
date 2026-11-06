@@ -71,10 +71,15 @@ function metaPaths(dir) {
   };
 }
 
+// POSIX single quotes: nothing inside expands, and a ' closes, escapes and reopens.
+function shellQuote(arg) {
+  return /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, "'\\''")}'`;
+}
+
 function scriptCommand(name, ...args) {
-  return ["node", JSON.stringify(path.join(SCRIPTS_DIR, name)), ...args].join(
-    " ",
-  );
+  return ["node", path.join(SCRIPTS_DIR, name), ...args]
+    .map(shellQuote)
+    .join(" ");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -780,11 +785,7 @@ function heldMessage(dir, rel) {
   return (
     `${rel} changed while it was uploading, so it was left as it is. GrowthX's merged version is in ${merged}. ` +
     `Carry the GrowthX sections from it into ${rel}, delete ${merged}, and check ${rel} in again: ` +
-    scriptCommand(
-      "growthx-checkin.mjs",
-      JSON.stringify(dir),
-      JSON.stringify(rel),
-    )
+    scriptCommand("growthx-checkin.mjs", dir, rel)
   );
 }
 
@@ -834,8 +835,8 @@ function renewalSteps(dir, rel, handoff) {
   return (
     `call ${handoff.tool} with ${idArgument}: "${handoff.record_id}" and base_version_id: "${handoff.base_version}", ` +
     `save its whole JSON result to ${checkout}, ` +
-    `run ${scriptCommand("growthx-pull.mjs", JSON.stringify(dir), "--renew")}, then ` +
-    `${scriptCommand("growthx-checkin.mjs", JSON.stringify(dir), JSON.stringify(rel))}.`
+    `run ${scriptCommand("growthx-pull.mjs", dir, "--renew")}, then ` +
+    `${scriptCommand("growthx-checkin.mjs", dir, rel)}.`
   );
 }
 
