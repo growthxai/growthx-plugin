@@ -1,0 +1,38 @@
+---
+name: writing-teach-rules
+description: Turns the corrections a person made in a session into Learned Rules in GrowthX. Use after a run of edits, or for "remember this for next time", "make this a rule", "what did we teach GrowthX".
+---
+
+# Teach rules: corrections that should become rules
+
+Read the `growthx` skill's rules first. Changing the Learned Rules is on the risk list: the corrections preview first, and only the person's yes in this conversation sends them.
+
+## Ask which corrections should hold
+
+After a run of edits, count the corrections the person made and sort them: the ones that should hold beyond this piece, and the ones specific to it. Ask once, listing only the first kind:
+
+```
+You made 6 corrections in this session. These look like they should hold beyond this article:
+ 1. Lead with the customer's mistake, not our product.
+ 2. "Pilot" not "trial" for paid evaluations.
+ 3. No rhetorical questions in intros.
+The other 3 were specific to this piece. Preview what these 3 would teach your workspace's Learned Rules?
+```
+
+The person may drop some ("Yes, skip 3"). That answer prepares the preview; it applies nothing.
+
+## Send them
+
+1. Call `submit_writing_corrections` with the workspace, a `session_ref` for this editing session (the same one if you send the list again), and one entry per correction the person kept. Each entry needs `ref` (your id for it, unique in the session), `user_text` (what the person said or wrote: the teaching), `standing` (true when it should hold beyond this piece; a fix for this piece only isn't sent) and `instruction` (true when the person stated the preference, false when you inferred it from their edits). Add `model_text` (what they corrected), `replacement` and `proposed_rule` when you have them, and `genre` when the correction holds only for one kind of piece. It answers a preview: show it to the person as it came back and ask whether to teach it.
+2. Only after the person says yes to that preview, in this conversation, call it again with the same corrections and `confirm: true`. Keep the `event_key` it returns. A no, or a change to the list, applies nothing; a changed list previews again.
+3. Rules appear within minutes. Call `list_writing_rule_changes` with `event_key` and read `teaching.state`:
+   - `pending`, `dispatching`, `dispatched`: the rules aren't written yet. Say so and check once more a little later.
+   - `applied`: report the changes the answer returned, each by its rule ("1 became a new rule ("Say pilot, not trial")"). Don't count corrections against changes: one correction can touch several rules or none. Say a correction is waiting for agreement only when the answer records that; otherwise say the rest changed no rule this time.
+   - `failed`: say the teaching failed.
+
+```
+Sent 2 corrections. 1 became a new rule ("Say pilot, not trial").
+The other was recorded; no rule changed from it yet.
+```
+
+The Voice Brief isn't taught this way: it's edited in GrowthX (`voice_brief_app_url`).

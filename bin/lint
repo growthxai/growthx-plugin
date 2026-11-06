@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# The checks CI runs on what ships besides the tests: skill frontmatter by a real YAML parser
+# (needs yq), and the terms a client must not read. CI runs each as its own job.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+status=0
+script/validate-skills.sh || status=1
+node script/check-forbidden-terms.mjs || status=1
+exit "$status"

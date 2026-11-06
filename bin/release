@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Cuts a plugin release: builds dist/growthx-openai.zip with every check fatal, tags v<version>
+# from .claude-plugin/plugin.json and publishes a GitHub release with the ZIP attached.
+# Claude Code only offers an installed plugin an update when `version` changes, so every
+# release bumps it first.
+#
+#   bin/release            build, tag and publish (main only, clean tree, new version)
+#   bin/release --dry-run  build and run every check, but create no tag and no release
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dry_run=false
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) dry_run=true ;;
+    *) echo "Unknown argument: $arg" >&2; exit 2 ;;
+  esac
+done
+
+fail() { echo "bin/release: $*" >&2; exit 1; }
+
+version=$(node -e 'process.stdout.write(require("./.claude-plugin/plugin.json").version || "")')
+[ -n "$version" ] || fail "no version in .claude-plugin/plugin.json"
+tag="v$version"
+
+branch=$(git rev-parse --abbrev-ref HEAD)
+if [ "$dry_run" = false ]; then
+  [ "$branch" = "main" ] || fail "releases come from main; this is $branch (use --dry-run to check a branch)"
+  [ -z "$(git status --porcelain)" ] || fail "the working tree has uncommitted changes"
+  git fetch --quiet --tags origin
+  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "main is not at origin/main; pull or push first"
+  command -v gh >/dev/null || fail "the gh CLI is needed to publish the release"
+fi
+if git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null; then
+  fail "$tag already exists; bump version in .claude-plugin/plugin.json"
+fi
+
+node script/package.mjs --release
+zip_path="dist/growthx-openai.zip"
+[ -f "$zip_path" ] || fail "the build made no $zip_path"
+
+if [ "$dry_run" = true ]; then
+  echo "Dry run: $tag would be released from $branch with $zip_path."
+  exit 0
+fi
+
+git tag -a "$tag" -m "growthx $version"
+git push origin "$tag"
+gh release create "$tag" "$zip_path#growthx-openai-$version.zip" --title "growthx $version" --generate-notes --verify-tag
+echo "Released $tag."

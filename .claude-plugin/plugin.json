@@ -1,0 +1,24 @@
+{
+  "name": "growthx",
+  "displayName": "GrowthX",
+  "version": "0.1.0",
+  "description": "GrowthX for Claude: write and edit briefs and articles, check drafts against the workspace's Learned Rules, keep the Context current, plan the strategy, analyze the site and read reports, through the GrowthX connector.",
+  "author": {
+    "name": "GrowthX",
+    "url": "https://growthx.ai",
+    "email": "support@growthx.ai"
+  },
+  "homepage": "https://growthx.ai",
+  "repository": "https://github.com/growthxai/growthx-plugin",
+  "documentationUrl": "https://growthx.ai/docs",
+  "privacyPolicyUrl": "https://growthx.ai/legal/privacy-policy",
+  "termsOfServiceUrl": "https://growthx.ai/legal/terms-of-service",
+  "keywords": [
+    "growthx",
+    "content",
+    "seo",
+    "writing",
+    "analytics"
+  ],
+  "license": "UNLICENSED"
+}

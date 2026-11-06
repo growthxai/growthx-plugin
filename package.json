@@ -1,0 +1,10 @@
+{
+  "name": "growthx-plugin",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "package": "bin/package",
+    "release": "bin/release",
+    "test": "bin/test"
+  }
+}
