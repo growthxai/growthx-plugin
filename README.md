@@ -4,7 +4,7 @@ Skills and a check-in hook for the GrowthX connector: one skill per job of a con
 
 ## Install
 
-The repo root is the plugin for Claude, Codex and ChatGPT: `.claude-plugin/marketplace.json` lists it, and Codex and ChatGPT read that file too. Each person signs in to GrowthX with their own account.
+The plugin for Claude, Codex and ChatGPT lives in `plugin/`: the root `.claude-plugin/marketplace.json` lists it, and Codex and ChatGPT read that file too. Each person signs in to GrowthX with their own account.
 
 Requirements:
 
@@ -18,7 +18,7 @@ Requirements:
 /plugin install growthx@growthx
 ```
 
-The plugin declares the GrowthX connector (`https://os.growthx.ai/mcp`) in `.mcp.json`. Sign in from `/mcp`.
+The plugin declares the GrowthX connector (`https://os.growthx.ai/mcp`) in `plugin/.mcp.json`. Sign in from `/mcp`.
 
 ### Claude organization
 
@@ -53,16 +53,16 @@ bin/release --dry-run  # the release build and every check, with no tag or relea
 bin/release            # tags v<version> and publishes a GitHub release with the ZIP
 ```
 
-A release comes from a clean `main` at `origin/main` and needs a version that has no tag yet: bump `version` in `.claude-plugin/plugin.json` first. Claude Code offers an installed plugin an update only when that version changes. The GitHub release holds the ZIP submitted to OpenAI (`growthx-openai-<version>.zip`), so each submission traces to its commit. Claude org sync and ChatGPT workspace import read the branch, not releases.
+A release comes from a clean `main` at `origin/main` and needs a version that has no tag yet: bump `version` in `plugin/.claude-plugin/plugin.json` first. Claude Code offers an installed plugin an update only when that version changes. The GitHub release holds the ZIP submitted to OpenAI (`growthx-openai-<version>.zip`), so each submission traces to its commit. Claude org sync and ChatGPT workspace import read the branch, not releases.
 
 Output: `dist/openai/growthx/` in the portable Agent Plugins layout (root `plugin.json` and `mcp.json`, `skills/`, `assets/`) and `dist/growthx-openai.zip` for the submission portal. The package leaves out `hooks/` (the OpenAI directory refuses plugins with lifecycle hooks) and the Claude manifests. It needs the `zip` command; `bin/package --no-zip` skips the ZIP.
 
 Sources:
 
-- `.claude-plugin/plugin.json`: name, version, author, homepage, repository, license, keywords, and the listing URLs Claude's directory also reads.
-- `.mcp.json`: the server URL. The package declares it as `streamable-http` with OAuth through dynamic client registration.
-- `openai.json`: what only OpenAI reads: the package description, and `interface` (display name, subtitle, long description, category, starter prompts, brand color, icons, listing URLs). A value starting with `TODO` is left out with a warning.
-- `assets/`: `icon.png` and its source `icon.svg` (the X of the GrowthX wordmark, white on #080A0D) are the listing and composer icon, and Claude's directory icon. The full wordmarks sit beside them.
+- `plugin/.claude-plugin/plugin.json`: name, version, author, homepage, repository, license, keywords, and the listing URLs Claude's directory also reads.
+- `plugin/.mcp.json`: the server URL. The package declares it as `streamable-http` with OAuth through dynamic client registration.
+- `plugin/openai.json`: what only OpenAI reads: the package description, and `interface` (display name, subtitle, long description, category, starter prompts, brand color, icons, listing URLs). A value starting with `TODO` is left out with a warning.
+- `plugin/assets/`: `icon.png` and its source `icon.svg` (the X of the GrowthX wordmark, white on #080A0D) are the listing and composer icon, and Claude's directory icon. The full wordmarks sit beside them.
 
 The build checks the documented limits: kebab-case name, display name and subtitle at most 30 characters, at most three starter prompts of 128 characters, square icons of 48 to 4096 px, brand color contrast, HTTPS listing URLs, name and description in every skill, file sizes, and strings that look like credentials. Errors fail the build; `bin/release` fails on warnings too (a TODO, a missing icon or license).
 
@@ -93,7 +93,7 @@ Each skill's description carries the asks that start it, so people ask in their 
 `check_out_page_brief` returns a manifest of files (path, link and token, sha256, bytes) and an upload link and token for `article.md`. The `page-creation-write-article` skill saves that JSON to `<folder>/.growthx/checkout.json` and runs the pull script; the hook notes each edit to `article.md` and checks it in once when Claude's turn ends.
 
 ```
-skills/page-creation-write-article/scripts/
+plugin/skills/page-creation-write-article/scripts/
   growthx-pull.mjs       download the manifest's files; --renew takes a renewed upload link only
   growthx-checkin.mjs    check editable files in; --confirm applies an upload that answered a preview
   growthx-hook.mjs       the PostToolUse and Stop hook in hooks/hooks.json

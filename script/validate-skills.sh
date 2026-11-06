@@ -12,7 +12,7 @@ fi
 
 status=0
 
-for skill in skills/*/SKILL.md; do
+for skill in plugin/skills/*/SKILL.md; do
   dir=$(basename "$(dirname "$skill")")
   frontmatter=$(awk 'NR==1 && /^---/ {inside=1; next} inside && /^---/ {exit} inside' "$skill")
 
@@ -57,7 +57,7 @@ for skill in skills/*/SKILL.md; do
 done
 
 if [ "$status" -eq 0 ]; then
-  echo "frontmatter valid: $(ls -d skills/*/ | wc -l | tr -d ' ') skills"
+  echo "frontmatter valid: $(ls -d plugin/skills/*/ | wc -l | tr -d ' ') skills"
 fi
 
 exit "$status"

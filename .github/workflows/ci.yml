@@ -77,22 +77,24 @@ jobs:
         run: |
           set -euo pipefail
           base="$BASE_SHA"
-          if ! base_ver=$(git show "$base:.claude-plugin/plugin.json" 2>/dev/null | jq -r .version); then
+          # The plugin moved into plugin/; a base from before the move has it at the root.
+          if ! base_ver=$(git show "$base:plugin/.claude-plugin/plugin.json" 2>/dev/null | jq -r .version) &&
+             ! base_ver=$(git show "$base:.claude-plugin/plugin.json" 2>/dev/null | jq -r .version); then
             echo "no plugin.json at the base; nothing to compare"
             exit 0
           fi
-          head_ver=$(jq -r .version .claude-plugin/plugin.json)
+          head_ver=$(jq -r .version plugin/.claude-plugin/plugin.json)
           if [ "$base_ver" != "$head_ver" ]; then
             echo "version moved: $base_ver -> $head_ver"
             exit 0
           fi
           changed=$(git diff --name-only "$base"...HEAD -- \
-            skills/ hooks/ assets/ .claude-plugin/ .mcp.json openai.json README.md LICENSE)
+            plugin/ .claude-plugin/)
           if [ -n "$changed" ]; then
             echo "Shipped files changed while the plugin version stayed at $head_ver:"
             echo "$changed"
             echo
-            echo "Bump version in .claude-plugin/plugin.json; see .claude/CLAUDE.md, Version."
+            echo "Bump version in plugin/.claude-plugin/plugin.json; see .claude/CLAUDE.md, Version."
             exit 1
           fi
           echo "no shipped path touched; no bump needed"

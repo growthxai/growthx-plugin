@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "growthx",
-      "source": "./",
+      "source": "./plugin",
       "description": "Skills and the article check-in hook for the GrowthX connector."
     }
   ]

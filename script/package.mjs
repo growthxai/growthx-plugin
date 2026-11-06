@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Builds the OpenAI (ChatGPT and Codex) package from the Claude layout at the repo root.
+// Builds the OpenAI (ChatGPT and Codex) package from the Claude plugin in plugin/.
 //
 //   bin/package             build dist/openai/growthx/ and dist/growthx-openai.zip; warnings print
 //   bin/release             the same, and any warning fails the build
 //   bin/package --no-zip    skip the ZIP
 //
-// The repo root is the Claude plugin and needs no build. The OpenAI package is the portable Agent
+// plugin/ is the Claude plugin and needs no build. The OpenAI package is the portable Agent
 // Plugins layout: root plugin.json and mcp.json, skills/ and assets/, and no hooks (a plugin with
 // lifecycle hooks can't be submitted to the OpenAI directory). OpenAI-only metadata lives in
 // openai.json; the listing URLs Claude's directory also reads stay in .claude-plugin/plugin.json.
@@ -521,8 +521,13 @@ if (
 ) {
   const args = new Set(process.argv.slice(2));
   const release = args.has("--release");
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const result = build({ root, release, zip: !args.has("--no-zip") });
+  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const result = build({
+    root: path.join(repo, "plugin"),
+    outDir: path.join(repo, "dist"),
+    release,
+    zip: !args.has("--no-zip"),
+  });
   for (const message of result.warnings)
     console.warn(`${release ? "error" : "warning"}: ${message}`);
   for (const message of result.errors) console.error(`error: ${message}`);
@@ -535,7 +540,7 @@ if (
     process.exitCode = 1;
   } else {
     console.log(
-      `Built ${path.relative(root, result.pluginDir)}${result.zipPath ? ` and ${path.relative(root, result.zipPath)}` : ""}.`,
+      `Built ${path.relative(repo, result.pluginDir)}${result.zipPath ? ` and ${path.relative(repo, result.zipPath)}` : ""}.`,
     );
   }
 }

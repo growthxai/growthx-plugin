@@ -1,6 +1,6 @@
 # growthx-plugin
 
-The GrowthX plugin for Claude, ChatGPT and Codex. The repo root is the Claude plugin (`.claude-plugin/`, `.mcp.json`, `hooks/`, `skills/`); `bin/package` derives the OpenAI package for ChatGPT and Codex from it into `dist/`. The README covers install, the build and the skills table.
+The GrowthX plugin for Claude, ChatGPT and Codex. `plugin/` is the Claude plugin (`.claude-plugin/plugin.json`, `.mcp.json`, `hooks/`, `skills/`, `assets/`, `openai.json`, `LICENSE`), and the root `.claude-plugin/marketplace.json` points at it; `bin/package` derives the OpenAI package for ChatGPT and Codex from it into `dist/`. Everything outside `plugin/` (`bin/`, `script/`, `test/`, CI, these rules) is for working on the plugin and never ships: claude.ai refuses a plugin with a top-level `bin/`. The README covers install, the build and the skills table.
 
 ## Skills
 
@@ -33,7 +33,7 @@ Limits: `skills/lean-docs/BUDGETS.md` in the dev-skills repo (the `gx` plugin). 
 
 ## Version
 
-Every change to a shipped path bumps `version` in `.claude-plugin/plugin.json`. Claude Code offers an installed plugin an update only when that version changes, so an unbumped change reaches nobody. Shipped paths: `skills/`, `hooks/`, `assets/`, `.claude-plugin/`, `.mcp.json`, `openai.json`, `README.md`, `LICENSE` (the check-in scripts ship inside `skills/`). CI fails a PR that changes one without the bump.
+Every change under `plugin/`, or to the root `.claude-plugin/marketplace.json`, bumps `version` in `plugin/.claude-plugin/plugin.json`. Claude Code offers an installed plugin an update only when that version changes, so an unbumped change reaches nobody. CI fails a PR that changes one without the bump.
 
 `script/` holds the build and the CI checks; none of it ships to people's installs, so changing it alone needs no version bump.
 
@@ -54,7 +54,7 @@ A skill's text is a prompt: it steers every session that loads it. The `gx` plug
 
 - Prompt review: run the `gx:prompt-writer` agent on every changed `SKILL.md` and apply or answer its line-anchored replacements.
 - Routing: a change to a `description` or its trigger phrases gets a `gx:blind-eval`: one real request that must reach the skill, old text against new.
-- QA: run the changed skill from this checkout (`claude --plugin-dir .`), on a real workspace, as step 5 below says, and record what changed in the output in the PR body.
+- QA: run the changed skill from this checkout (`claude --plugin-dir plugin`), on a real workspace, as step 5 below says, and record what changed in the output in the PR body.
 - Client-facing output: where a skill shapes what Claude writes for a person (an analysis, a report, a check result), its phrasing guidance follows `docs/forbidden-prose.md` in dev-skills.
 
 ## Suggestions arriving from another session
@@ -69,7 +69,7 @@ Most edits here start in an Atlas session: a handoff doc, a review write-up, a "
 
 4. Default to refusing. Prose is free to add and permanent to read.
 
-5. QA before merge. Run the changed skill on a real workspace and say what the change did to the output. Run the files you edited, not the installed copy: `/growthx:<skill>` runs the cache under `~/.claude/plugins/cache/growthx/growthx/<version>/`, which holds the released version. Start Claude Code with `claude --plugin-dir .` from this checkout, or build with `bin/package` for Codex.
+5. QA before merge. Run the changed skill on a real workspace and say what the change did to the output. Run the files you edited, not the installed copy: `/growthx:<skill>` runs the cache under `~/.claude/plugins/cache/growthx/growthx/<version>/`, which holds the released version. Start Claude Code with `claude --plugin-dir plugin` from this checkout, or build with `bin/package` for Codex.
 
 Findings that survive go in the PR body, including the suggestions refused and why, so the next note from that source doesn't propose them again.
 
