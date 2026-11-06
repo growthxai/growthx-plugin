@@ -6,15 +6,15 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { after, before, beforeEach, test } from "node:test";
+import { after, afterEach, before, beforeEach, test } from "node:test";
 
 import {
   EXIT,
-  checkIn,
+  checkIn as checkInRaw,
   expiredSentence,
-  pull,
+  pull as pullRaw,
   readState,
-  runHook,
+  runHook as runHookRaw,
   sha256,
 } from "../skills/page-creation-write-article/scripts/lib/growthx-transfer.mjs";
 
@@ -34,8 +34,9 @@ let uploads; // every PUT received: { path, body }
 let onUpload; // (url of the upload id, body) → { status, json } | Promise
 let gates; // name → Promise: a GET of that file answers only once it resolves
 let downloads; // every file name a GET asked for
-let requests; // every request URL
+let requests; // every request URL, to check no token travels in one
 let rateLimited; // when true, every request answers 429
+let messages; // every message the scripts produced, to check no token is in one
 
 let minted = 0;
 const mint = (grant) => {
@@ -107,9 +108,43 @@ beforeEach(() => {
   downloads = [];
   requests = [];
   rateLimited = false;
+  messages = [];
   onUpload = () => ({ status: 500, json: {} });
 });
 
+// Tokens are secrets: none may reach a message, a recovery command, a request URL or renew.json.
+afterEach(() => {
+  const renew = fs.existsSync(path.join(dir, ".growthx/renew.json"))
+    ? fs.readFileSync(path.join(dir, ".growthx/renew.json"), "utf8")
+    : "";
+  for (const token of Object.keys(tokens)) {
+    for (const message of messages)
+      assert.ok(
+        !message.includes(token),
+        `a message carries a token:\n${message}`,
+      );
+    for (const url of requests)
+      assert.ok(!url.includes(token), `a request URL carries a token: ${url}`);
+    assert.ok(!renew.includes(token), "renew.json carries a token");
+  }
+});
+
+// The scripts' entry points, recording every message they produce for the check above.
+async function recorded(promise) {
+  try {
+    const result = await promise;
+    if (result?.message) messages.push(result.message);
+    const out = result?.output;
+    if (out) messages.push(JSON.stringify(out));
+    return result;
+  } catch (error) {
+    messages.push(error.message);
+    throw error;
+  }
+}
+const pull = (...args) => recorded(pullRaw(...args));
+const checkIn = (...args) => recorded(checkInRaw(...args));
+const runHook = (...args) => recorded(runHookRaw(...args));
 
 // --- helpers -------------------------------------------------------------------------------
 
