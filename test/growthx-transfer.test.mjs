@@ -361,6 +361,52 @@ test("a partial pull keeps the check-out result, and pulling again finishes it w
   assert.equal(downloads.filter((name) => name === "article.md").length, 1);
 });
 
+test("a fresh check-out of an unchanged article takes its new upload link and base", async () => {
+  await checkedOut();
+  checkOut({ baseVersion: "v3", uploadPath: "/upload/9" });
+  const result = await pull(dir, { tool: "check_out_page_brief" });
+  assert.equal(result.code, EXIT.OK, result.message);
+
+  const file = readState(dir).files["article.md"];
+  assert.equal(file.upload_url, `${base}/upload/9`);
+  assert.equal(file.base_version, "v3");
+  assert.equal(file.renewed, undefined);
+  assert.equal(article(), ARTICLE_V0);
+  assert.equal(downloads.filter((name) => name === "article.md").length, 1);
+});
+
+test("a fresh check-out of an unchanged article keeps a local edit and the link it was made on", async () => {
+  await checkedOut();
+  writeArticle(`${ARTICLE_V0}\nA local edit.\n`);
+  checkOut({ baseVersion: "v3", uploadPath: "/upload/9" });
+  const result = await pull(dir, { tool: "check_out_page_brief" });
+
+  assert.equal(article(), `${ARTICLE_V0}\nA local edit.\n`);
+  assert.match(result.message, /article\.md has edits that aren't checked in/);
+  const file = readState(dir).files["article.md"];
+  assert.equal(file.upload_url, `${base}/upload/1`);
+  assert.equal(file.base_version, "v0");
+});
+
+test("pulling the same result again after check-ins that restore its text keeps the newer link", async () => {
+  checkOut();
+  delete files["brief.md"]; // its download fails, so the result stays for a retry
+  assert.equal((await pull(dir, { tool: "check_out_page_brief" })).code, EXIT.ERROR);
+
+  writeArticle(`${ARTICLE_V0}\nA local edit.\n`);
+  onUpload = () => applied(2);
+  assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.OK);
+  writeArticle(ARTICLE_V0);
+  onUpload = () => applied(3);
+  assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.OK);
+
+  files["brief.md"] = "# Brief\n";
+  assert.equal((await pull(dir, { tool: "check_out_page_brief" })).code, EXIT.OK);
+  const file = readState(dir).files["article.md"];
+  assert.equal(file.upload_url, `${base}/upload/3`);
+  assert.equal(file.base_version, "v2");
+});
+
 // --- check-in ------------------------------------------------------------------------------
 
 test("a check-in saves the next upload link and base together; an unchanged file sends nothing", async () => {

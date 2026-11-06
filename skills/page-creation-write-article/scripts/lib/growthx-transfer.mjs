@@ -382,6 +382,8 @@ export async function pull(dir, options = {}) {
   }
   const manifest = readJson(manifestFile);
   if (options.renew) return renewLinks(dir, manifest, manifestFile);
+  // Which check-out this is: pulling the same result again is a retry, any other is fresh.
+  const checkoutSha = sha256(fs.readFileSync(manifestFile));
 
   const previous = fs.existsSync(paths.state) ? readJson(paths.state) : null;
   const tool = options.tool || manifest.tool || previous?.tool;
@@ -432,9 +434,15 @@ export async function pull(dir, options = {}) {
       continue;
     }
 
-    // Pulled from this same result before and unchanged here since (a retry after a partial
-    // pull): the result has nothing newer, and a check-in since then must not be undone.
-    if (local && known?.manifest_sha256 === entry.sha256 && localSha === known.sha256) {
+    // Unchanged here since a pull of the same text, and either a retry of that same result or a
+    // result older than the check-in that moved the file: nothing newer, and a check-in since
+    // must not be undone. A fresh check-out of the same text falls through and takes its links.
+    if (
+      local &&
+      known?.manifest_sha256 === entry.sha256 &&
+      localSha === known.sha256 &&
+      (localSha !== entry.sha256 || known.checkout_sha256 === checkoutSha)
+    ) {
       report.unchanged.push(rel);
       continue;
     }
@@ -454,6 +462,7 @@ export async function pull(dir, options = {}) {
       sha256: sha256(bytes),
       bytes: bytes.length,
       manifest_sha256: entry.sha256,
+      checkout_sha256: checkoutSha,
       url: entry.url,
       pulled_at: new Date().toISOString(),
     };
