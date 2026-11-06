@@ -259,6 +259,24 @@ test("pull keeps each file's download token, and an editable file's upload token
   assert.deepEqual(requests.filter((u) => u !== "/mcp/file"), [], "no query on a download");
 });
 
+test("a checked-out folder's .growthx/ ignores itself in git, so its tokens are never committed", async () => {
+  execFileSync("git", ["init", "-q", dir]);
+  await checkedOut();
+  assert.equal(fs.readFileSync(path.join(dir, ".growthx/.gitignore"), "utf8"), "*\n");
+  const status = execFileSync("git", ["-C", dir, "status", "--porcelain", "--untracked-files=all"], {
+    encoding: "utf8",
+  });
+  assert.doesNotMatch(status, /\.growthx/);
+  assert.match(status, /article\.md/);
+});
+
+test("a .gitignore the person changed in .growthx/ is left as it is", async () => {
+  fs.mkdirSync(path.join(dir, ".growthx"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".growthx/.gitignore"), "*\n!notes.md\n");
+  await checkedOut();
+  assert.equal(fs.readFileSync(path.join(dir, ".growthx/.gitignore"), "utf8"), "*\n!notes.md\n");
+});
+
 test("a check-out result saved without its tokens fails the download with a clear message", async () => {
   const manifest = checkOut();
   for (const entry of manifest.files) delete entry.token;

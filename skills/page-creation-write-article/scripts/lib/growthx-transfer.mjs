@@ -4,6 +4,7 @@
 // Every file has one URL; a download or an upload sends the file's token for it as
 // `Authorization: Bearer`. Tokens are secrets: they live in .growthx/state.json beside their URL,
 // travel only in that header, and never reach a message, a recovery command or renew.json.
+// .growthx/.gitignore keeps the folder's state out of a git repository.
 //
 // The script holds no MCP credentials. MCP stays the only way in: the skill calls the check-out
 // tool, saves its JSON result to .growthx/checkout.json, and runs `growthx-pull`. When an upload
@@ -140,6 +141,15 @@ function insideFolder(dir, rel) {
   }
   if (real !== realRoot && !real.startsWith(realRoot + path.sep)) refuse();
   return target;
+}
+
+// The folder's state holds tokens, so .growthx/ ignores itself: a folder checked out inside a git
+// repository never commits them. A .gitignore already there is the person's and stays.
+function ignoreMetaInGit(dir) {
+  const file = path.join(dir, META_DIR, ".gitignore");
+  if (fs.existsSync(file)) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, "*\n");
 }
 
 export function readState(dir) {
@@ -426,6 +436,7 @@ export async function pull(dir, options = {}) {
       `No check-out result at ${manifestFile}. Save the check-out tool's JSON result there first.`,
     );
   }
+  ignoreMetaInGit(dir);
   const manifest = readJson(manifestFile);
   if (options.renew) return renewLinks(dir, manifest, manifestFile);
   // Which check-out this is: pulling the same result again is a retry, any other is fresh.
@@ -710,6 +721,7 @@ export async function checkIn(dir, options = {}) {
     );
   }
   const state = readState(dir);
+  ignoreMetaInGit(dir);
   const targets = options.paths?.length
     ? options.paths
     : Object.keys(state.files).filter(
