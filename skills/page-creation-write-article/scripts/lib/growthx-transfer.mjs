@@ -61,12 +61,15 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function metaPaths(dir) {
   const meta = path.join(dir, META_DIR);
+  const locks = path.join(meta, "locks");
   return {
     meta,
     state: path.join(meta, "state.json"),
     renew: path.join(meta, "renew.json"),
     checkout: path.join(meta, "checkout.json"),
-    locks: path.join(meta, "locks"),
+    locks,
+    // One upload in flight per file; a pull takes it too while it replaces the file.
+    fileLock: (rel) => path.join(locks, `${rel.replace(/[\\/]/g, "__")}.lock`),
     merged: (rel) => path.join(meta, "merged", rel),
   };
 }
@@ -370,7 +373,6 @@ export async function pull(dir, options = {}) {
   const knownFiles = previous?.files || {};
 
   const report = { downloaded: [], unchanged: [], kept: [], failed: [] };
-  const refreshed = {};
   for (const entry of manifestEntries(manifest)) {
     const rel = entry.path || options.path || "document.md";
     let target;
@@ -411,16 +413,6 @@ export async function pull(dir, options = {}) {
         report.failed.push(`${rel}: ${error.message}`);
         continue;
       }
-      // The download can take a while: a file saved meanwhile is an edit, not a stale copy.
-      const now = readBytes(target);
-      if ((now && sha256(now)) !== localSha) {
-        keep();
-        continue;
-      }
-      writeFileAtomic(target, bytes);
-      report.downloaded.push(rel);
-    } else {
-      report.unchanged.push(rel);
     }
 
     const record = {
@@ -440,16 +432,31 @@ export async function pull(dir, options = {}) {
         renewal: renewalFor(entry, header),
       });
     }
-    refreshed[rel] = record;
+
+    const outcome = await settle(dir, rel, {
+      target,
+      localSha,
+      known,
+      bytes,
+      record,
+      header,
+    });
+    if (outcome === "edited") keep();
+    else if (outcome === "checked_in")
+      report.kept.push(
+        `${rel} was checked in during the pull; kept its new upload link. Pull again to refresh it.`,
+      );
+    else if (outcome === "busy")
+      report.kept.push(
+        `${rel} was still checking in, so the pull left it alone. Pull again to refresh it.`,
+      );
+    else report[bytes === local ? "unchanged" : "downloaded"].push(rel);
   }
 
-  // Merged into the state.json of now, not the snapshot read above: a check-in that landed
-  // during the downloads keeps its new link and base, since pull left that file alone.
   await updateState(
     dir,
     (current) => {
       Object.assign(current, header, { last_pull: new Date().toISOString() });
-      Object.assign(current.files, refreshed);
     },
     { create: true },
   );
@@ -465,6 +472,38 @@ export async function pull(dir, options = {}) {
     message: lines.join("\n"),
     report,
   };
+}
+
+// Replaces one file and its state.json record as one step, under the file's upload lock and the
+// state lock, so a check-in sees either the old file with its old record or the new pair. It
+// changes nothing when the file or its record moved since the pull read them: a save during the
+// download is an edit ("edited"), a check-in that landed is newer than the check-out
+// ("checked_in"), and a check-in still running holds the file ("busy").
+async function settle(dir, rel, { target, localSha, known, bytes, record, header }) {
+  const locked = await withLock(
+    metaPaths(dir).fileLock(rel),
+    { waitMs: UPLOAD_WAIT_MS },
+    async () => {
+      const now = readBytes(target);
+      if ((now && sha256(now)) !== localSha) return "edited";
+      let outcome = "settled";
+      await updateState(
+        dir,
+        (current) => {
+          if (JSON.stringify(current.files[rel]) !== JSON.stringify(known)) {
+            outcome = "checked_in";
+            return;
+          }
+          if (!now || !now.equals(bytes)) writeFileAtomic(target, bytes);
+          Object.assign(current, header);
+          current.files[rel] = record;
+        },
+        { create: true },
+      );
+      return outcome;
+    },
+  );
+  return locked.acquired ? locked.value : "busy";
 }
 
 async function download(entry, rel) {
@@ -577,13 +616,8 @@ export async function checkIn(dir, options = {}) {
 }
 
 export async function checkInFile(dir, rel, options = {}) {
-  const paths = metaPaths(dir);
-  const lockFile = path.join(
-    paths.locks,
-    `${rel.replace(/[\\/]/g, "__")}.lock`,
-  );
   const locked = await withLock(
-    lockFile,
+    metaPaths(dir).fileLock(rel),
     { waitMs: options.waitMs ?? UPLOAD_WAIT_MS },
     () => uploadUnderLock(dir, rel, options),
   );

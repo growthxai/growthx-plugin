@@ -265,6 +265,48 @@ test("a check-in that lands during a pull keeps its new link and base", async ()
   assert.equal(state.last_check_in.outcome, "applied");
 });
 
+test("a check-in that lands during the second of two held downloads keeps its new link and base", async () => {
+  await checkedOut();
+  const manifest = checkOut({ brief: "# Brief, revised\n" });
+  files["context/company-overview.md"] = "Acme checks more things.\n";
+  manifest.files[2].sha256 = sha256(files["context/company-overview.md"]);
+  fs.writeFileSync(
+    path.join(dir, ".growthx/checkout.json"),
+    JSON.stringify(manifest),
+  );
+  const releaseBrief = gate("brief.md");
+  const releaseContext = gate("context/company-overview.md");
+  const pulling = pull(dir, { tool: "check_out_page_brief" });
+
+  // article.md is current, so the pull has already settled it when the downloads start.
+  await until(() => downloads.includes("brief.md"));
+  releaseBrief();
+  await until(() => downloads.includes("context/company-overview.md"));
+
+  const edited = `${ARTICLE_V0}\nAn edit during the pull.\n`;
+  writeArticle(edited);
+  onUpload = () => applied(2);
+  assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.OK);
+  releaseContext();
+  assert.equal((await pulling).code, EXIT.OK);
+
+  const state = readState(dir);
+  assert.equal(state.files["article.md"].upload_url, `${base}/upload/2`);
+  assert.equal(state.files["article.md"].base_version, "v1");
+  assert.equal(state.files["article.md"].checked_in_sha256, sha256(edited));
+  assert.equal(state.files["brief.md"].sha256, sha256("# Brief, revised\n"));
+  assert.equal(
+    state.files["context/company-overview.md"].sha256,
+    sha256("Acme checks more things.\n"),
+  );
+  assert.equal(article(), edited);
+
+  // The next check-in sends nothing: GrowthX already holds this text on base v1.
+  const next = await checkIn(dir, { paths: ["article.md"] });
+  assert.equal(next.quiet, true);
+  assert.equal(uploads.length, 1);
+});
+
 // --- check-in ------------------------------------------------------------------------------
 
 test("a check-in saves the next upload link and base together; an unchanged file sends nothing", async () => {
