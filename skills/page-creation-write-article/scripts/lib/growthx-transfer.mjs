@@ -303,10 +303,18 @@ export function unreachableMessage(error) {
   );
 }
 
-// The token goes only in the Authorization header: GrowthX never reads one from the URL.
+// The token goes only in the Authorization header: GrowthX never reads one from the URL. A link is
+// read from a file on disk, so a token is sent only to GrowthX over HTTPS, or to this machine for a
+// local GrowthX.
 async function request(url, token, init = {}) {
   const headers = { ...init.headers };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (token) {
+    const { protocol, hostname } = new URL(url);
+    const growthx = protocol === "https:" && hostname === HOST;
+    const local = protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(hostname);
+    if (!growthx && !local) throw new Error(`${url} is not a GrowthX link, so its token was not sent.`);
+    headers.Authorization = `Bearer ${token}`;
+  }
   try {
     return await fetch(url, {
       ...init,

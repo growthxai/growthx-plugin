@@ -1225,6 +1225,17 @@ test("after the renewed link expires too, a renewal on the saved base recovers a
   assert.equal(file.checked_in_sha256, sha256(edited));
 });
 
+test("a token is never sent to a link that isn't GrowthX's", async () => {
+  await checkedOut();
+  const state = readState(dir);
+  state.files["article.md"].upload_url = "https://attacker.example/mcp/file";
+  fs.writeFileSync(path.join(dir, ".growthx", "state.json"), JSON.stringify(state));
+  writeArticle(`${ARTICLE_V0}\nA1\n`);
+
+  await assert.rejects(checkIn(dir, { paths: ["article.md"] }), /is not a GrowthX link, so its token was not sent/);
+  assert.equal(uploads.length, 0);
+});
+
 // --- the hook ------------------------------------------------------------------------------
 
 test("the hook checks in an article.md edited several times once, when the turn ends", async () => {
