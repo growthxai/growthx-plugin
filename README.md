@@ -113,7 +113,7 @@ Check-in exit codes: 0 done or nothing to check in, 1 error (refused or unreacha
 
 The upload is a `PUT` of the file's Markdown to its upload link (`?confirm=true` added on `--confirm`). The scripts read:
 
-- 200 with JSON: `text` (the check-in response), `upload_url` and `base_version` for the next upload, `merged: true` with `merged_url` or `article_url` when GrowthX kept sections changed there, `preview: true` when nothing was applied.
+- 200 with JSON: `text` (the check-in response), `upload_url` and `base_version` for the next upload, `merged: true` with `merged_url` or `article_url` when GrowthX kept sections changed there, `preview: true` when nothing was applied. An applied answer without `upload_url` and `base_version` (or `merged: true` without its link) exits 1 and keeps the previous link and base.
 - Errors as JSON `{ "error": { "code", "message" } }` (`{ "code", "message" }` also works): 409 `document_changed` is retried with the same upload up to three times; 410 `link_expired` starts the renewal; 403, 409, 413 and 422 report their code.
 - Downloads: 200 with the file's bytes, 404 for an expired or revoked link. `article.md` must match its manifest hash exactly; other files render live and may differ.
 

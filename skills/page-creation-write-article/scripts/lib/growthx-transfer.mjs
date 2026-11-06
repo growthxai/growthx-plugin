@@ -731,7 +731,9 @@ async function uploadUnderLock(dir, rel, options) {
 
     if (response.ok) {
       if (body.json?.preview) return previewed(dir, rel, sent, body.json);
-      return applied(dir, rel, bytes, sent, body.json || {});
+      const missing = missingFromAnswer(body.json);
+      if (missing.length) return malformed(dir, rel, missing);
+      return applied(dir, rel, bytes, sent, body.json);
     }
     if (response.status === 410) return expired(dir, rel, file);
 
@@ -758,6 +760,38 @@ async function uploadUnderLock(dir, rel, options) {
       error_code: code,
     };
   }
+}
+
+// What an applied answer must carry for the next upload to have a link and a base.
+function missingFromAnswer(json) {
+  if (!json || typeof json !== "object" || Array.isArray(json))
+    return ["a JSON object"];
+  const missing = [];
+  if (typeof json.upload_url !== "string" || !json.upload_url)
+    missing.push("upload_url");
+  if (json.base_version == null || json.base_version === "")
+    missing.push("base_version");
+  if (json.merged && !(json.merged_url || json.article_url))
+    missing.push("merged_url");
+  return missing;
+}
+
+// The upload may have landed, but without the next link and base nothing can be saved: state.json
+// keeps the old ones and the edit stays pending, so every check-in says so until one lands.
+async function malformed(dir, rel, missing) {
+  await updateState(dir, (s) => {
+    s.last_check_in = {
+      path: rel,
+      at: new Date().toISOString(),
+      outcome: "malformed_response",
+    };
+  });
+  return {
+    code: EXIT.ERROR,
+    message:
+      `GrowthX's answer to the check-in of ${rel} is missing ${missing.join(", ")}, so the folder still holds the previous upload link and base. ` +
+      `Tell the person the check-in of ${rel} didn't complete and may not be saved in GrowthX. The next check-in sends it again; if this repeats, check the record out again.`,
+  };
 }
 
 // A risky document answers a preview and applies nothing. The person reads it and decides;

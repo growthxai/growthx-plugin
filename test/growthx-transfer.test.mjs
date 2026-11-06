@@ -378,6 +378,34 @@ test("a refused upload reports the server's code and keeps the link", async () =
   );
 });
 
+test("an answer without the next upload link fails loudly and keeps the file pending", async () => {
+  await checkedOut();
+  const edited = `${ARTICLE_V0}\nMore.\n`;
+  writeArticle(edited);
+  for (const json of [
+    { text: "Checked in." }, // no upload_url or base_version
+    "not an object",
+    { upload_url: `${base}/upload/2`, base_version: "v1", merged: true }, // merged with no link
+  ]) {
+    onUpload = () => ({ status: 200, json });
+    const result = await checkIn(dir, { paths: ["article.md"] });
+    assert.equal(result.code, EXIT.ERROR);
+    assert.match(result.message, /GrowthX's answer to the check-in of article\.md is missing/);
+    const file = readState(dir).files["article.md"];
+    assert.equal(file.upload_url, `${base}/upload/1`);
+    assert.equal(file.base_version, "v0");
+    assert.equal(file.checked_in_sha256, sha256(ARTICLE_V0));
+    assert.equal(readState(dir).last_check_in.outcome, "malformed_response");
+  }
+
+  // Nothing went quiet: the next check-in sends the edit again, and a full answer lands it.
+  onUpload = () => applied(2);
+  const retried = await checkIn(dir);
+  assert.equal(retried.code, EXIT.OK);
+  assert.equal(uploads.at(-1).body, edited);
+  assert.equal(readState(dir).files["article.md"].base_version, "v1");
+});
+
 // A risky document (a foundation document) answers a preview unless the upload says confirm.
 const previewOrApply = (url) =>
   url.searchParams.get("confirm") === "true"
