@@ -92,7 +92,7 @@ jobs:
             echo "Shipped files changed while the plugin version stayed at $head_ver:"
             echo "$changed"
             echo
-            echo "Bump version in .claude-plugin/plugin.json; see CLAUDE.md, Version."
+            echo "Bump version in .claude-plugin/plugin.json; see .claude/CLAUDE.md, Version."
             exit 1
           fi
           echo "no shipped path touched; no bump needed"

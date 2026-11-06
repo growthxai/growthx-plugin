@@ -1,5 +1,5 @@
 # Thin shim: the reviewer lives in growthxai/ci-reviews. It takes no source inputs; the review
-# discovers its own context from the repo, so CLAUDE.md's "Reviewing changes" section is what
+# discovers its own context from the repo, so .claude/CLAUDE.md's "Reviewing changes" section is what
 # routes it. Keep that section current: it is the only pointer.
 name: Claude Review
 on:
