@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/write/scripts/growthx-hook.mjs\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/page-creation-write-article/scripts/growthx-hook.mjs\"",
             "timeout": 120
           }
         ]

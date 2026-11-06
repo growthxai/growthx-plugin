@@ -1,9 +1,9 @@
 ---
-name: teach
-description: Turns the corrections a person made during a session into Learned Rules in GrowthX, and reports what they became. Use after a run of edits where the person corrected the writing several times, or when they say "remember this for next time", "make this a rule", "teach GrowthX this", "stop writing it that way", "what did we teach GrowthX".
+name: writing-teach-rules
+description: Turns the corrections a person made in a session into Learned Rules in GrowthX. Use after a run of edits, or for "remember this for next time", "make this a rule", "what did we teach GrowthX".
 ---
 
-# Teach: corrections that should become rules
+# Teach rules: corrections that should become rules
 
 Read the `growthx` skill's rules first. Changing the Learned Rules is on the risk list: the corrections preview first, and only the person's yes in this conversation sends them.
 

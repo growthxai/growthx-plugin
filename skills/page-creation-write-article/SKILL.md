@@ -1,41 +1,16 @@
 ---
-name: write
-description: Works a GrowthX brief through its stages, from an idea to a published article, on the brief's working folder. Use when the person wants to work on a brief or an article: "show me the briefs I should work on", "I have an idea for a topic", "is there demand for this", "open the brief on pilot pricing", "rewrite /pricing", "refresh this page", "write the draft", "address the comments on the draft", "back this claim up", "add a chart", "write the meta tags", "publish it".
+name: page-creation-write-article
+description: Works a GrowthX brief from outline to published article on its working folder. Use for "open the brief", "write the draft", "address the comments", "back this claim up", "add a chart", "publish it".
 allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
-# Write: a brief through its stages
+# Write the article: a brief through its stages
 
 Read the `growthx` skill's rules first (workspace, links, run handles, risky previews, error codes). This skill sequences the content tools; GrowthX does the work.
 
 The stages of a brief: outline and coverage, draft, iterate, figures and cover, meta tags, publish. `show_page_brief` says which stage a brief is at and what comes next.
 
-## Find the work
-
-- "Show me the briefs I should work on": `list_page_briefs` with `assignee` set to the person's user id. Say where each one stands (outline ready with its coverage, draft ready for an edit, published with notes open) and offer to open the first.
-- A brief by name: `list_page_briefs` with `query`.
-
-## From an idea to a brief
-
-1. `list_questions` with `like: "<the idea in the person's words>"`. It ranks the map's questions by meaning, nearest first, with `distance`.
-2. When the nearest `distance` is 0.35 or less, the map has it. Say so with its `search_volume`, `priority`, cluster and whether a page answers it, then ask one question:
-
-   ```
-   Your map has it: "What does procurement need before approving a SaaS pilot?" 880 searches a month, priority High, in the Buying a pilot cluster. No page answers it yet. Create a brief from it?
-   ```
-
-3. When nothing is that close, say exactly: `Nothing on your map matches. I can check demand for it with Add Questions; it takes a few minutes and adds the questions it finds for your review. Start it?` On yes, hand over to the `strategy` skill's Add Questions steps.
-4. On yes to the brief: `add_questions_to_basket`, then `send_basket_to_production`. The person's yes covers both writes. Each brief in the answer carries a run handle for its outline; follow it (`growthx` skill). A handle that answers `outcome: "outline_not_started"` is over: say "The outline didn't start. Open the brief in GrowthX to start it." with its `app_url`, and stop polling.
-5. Check the brief out (below) once the outline is saved.
-
-## Rewrite a page
-
-For an existing page the person wants rewritten or refreshed ("rewrite /pricing", "this page is out of date"):
-
-1. Read the page first when the person hasn't said what to change: `show_page` for its question and keyword, `list_page_targets` for the questions it's meant to answer, `show_page_performance` for how it's doing. Say what you found in two or three lines.
-2. `create_page_rewrite_brief` with `page_id` (the path is enough, "/pricing"). Pass `carry_outline: true` when the person wants to keep the page's structure. It answers a preview; confirm when the person asked for the rewrite. A page can have more than one rewrite running.
-3. The rewrite is a brief like any other: `show_page_brief` says its stage, and the stages below apply. The draft keeps the live page's internal links; GrowthX flags any it drops.
-4. Publishing the rewrite updates the live page: the publish preview names the URL, and publishing live needs the person's yes.
+Finding a brief, or turning an idea into one, is the `page-creation-start-brief` skill; a rewrite of a live page starts in the `pages-portfolio-rewrite-page` skill and comes back here as a brief.
 
 ## The working folder
 
@@ -51,7 +26,7 @@ Where you can run commands on the person's files (Claude Code, Codex), a brief c
   .growthx/state.json         record, hash and base per file, upload link, last check-in
 ```
 
-`context/` and `writing/` are what GrowthX drafts from, so read them before writing. Edits to them stay local: Context changes go through the `context` skill, a correction that should last through the `teach` skill.
+`context/` and `writing/` are what GrowthX drafts from, so read them before writing. Edits to them stay local: Context changes go through the `context-update-documents` skill, a correction that should last through the `writing-teach-rules` skill.
 
 ### Check out
 
@@ -108,7 +83,7 @@ When it's done, it's listed with the brief's research and the next rewrite uses 
 
 Follow the handle with `show_toolbox_run`. When it's done, pull again: the follow-up arrives as `research/NN-<slug>.md`. Change the claim, cite the new sources, and say that the next rewrite uses the research too. `show_page_brief_research` lists the brief's research report and follow-ups.
 
-**Check against the Learned Rules.** Hand over to the `check` skill with the brief's id; fix what it finds in `article.md`.
+**Check against the Learned Rules.** Hand over to the `writing-check-draft` skill with the brief's id; fix what it finds in `article.md`.
 
 **Figures and cover.** `run_toolbox_figure` makes a chart from data and sources in the workspace's figure style; it returns the image's public URL, which you place in `article.md` as Markdown. To pick between several figure options, send the person to the figure chooser in GrowthX instead. For the cover: `generate_page_brief_cover_images`, `list_page_brief_cover_images`, `pick_page_brief_cover_image`.
 
@@ -128,4 +103,4 @@ Once you've saved it, I'll pull writing/guidelines.md again and redo this draft.
 
 ## After a run of edits
 
-When the person has corrected the writing several times in a session, hand over to the `teach` skill, which asks which corrections should hold beyond this article.
+When the person has corrected the writing several times in a session, hand over to the `writing-teach-rules` skill, which asks which corrections should hold beyond this article.

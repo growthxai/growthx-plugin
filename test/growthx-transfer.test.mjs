@@ -15,7 +15,7 @@ import {
   readState,
   runHook,
   sha256,
-} from "../skills/write/scripts/lib/growthx-transfer.mjs";
+} from "../skills/page-creation-write-article/scripts/lib/growthx-transfer.mjs";
 
 // --- stub server ---------------------------------------------------------------------------
 

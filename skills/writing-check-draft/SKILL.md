@@ -1,11 +1,11 @@
 ---
-name: check
-description: Checks a draft against the workspace's Learned Rules in GrowthX and fixes what it finds. Use when the person asks to check writing against their rules or voice: "check this against our rules", "does this sound like us", "run the rule check", "draft a LinkedIn post in our voice, then check it", and before handing over any draft written outside a brief.
+name: writing-check-draft
+description: Checks a draft against the workspace's Learned Rules in GrowthX and fixes what it finds. Use for "check this against our rules", "does this sound like us", "run the rule check".
 ---
 
-# Check: the rule check on a draft
+# Check a draft: the rule check
 
-Read the `growthx` skill's rules first. The check reports where a piece breaks the Learned Rules and never rewrites it; fixing is your job.
+Read the `growthx` skill's rules first. The check reports where a piece breaks the Learned Rules and never rewrites it; fixing is your job. Run it before handing over any draft written outside a brief ("draft a LinkedIn post in our voice, then check it"). The other Toolbox tools are the `toolbox-run-tool` skill.
 
 ## Before writing
 
@@ -30,7 +30,7 @@ Read the `growthx` skill's rules first. The check reports where a piece breaks t
    Style · No intensifiers · "really", "genuinely" · paragraphs 2, 4
    ```
 
-4. Fix each finding in the draft (in a brief, edit `article.md` and check it in as the `write` skill says). Tell the person what you fixed, one line per finding: the rule in quotes, its section, the quote.
+4. Fix each finding in the draft (in a brief, edit `article.md` and check it in as the `page-creation-write-article` skill says). Tell the person what you fixed, one line per finding: the rule in quotes, its section, the quote.
 
 A report that reads "The rule check couldn't finish: <reason>. Nothing was checked; run it again." checked nothing: say so and run it again once.
 
@@ -40,8 +40,6 @@ On a workspace without Learned Rules yet (error code `rulebook_not_law`), say ex
 This workspace doesn't have Learned Rules yet, so there's nothing to check against.
 ```
 
-## The other Toolbox tools
+## The voice
 
-A draft outside a brief (a newsletter, a post) can use the rest of the Toolbox, each answering with the same run handle read by `show_toolbox_run`: `run_toolbox_deep_research` for sourced research, `run_toolbox_figure` for a chart in the workspace's figure style, `run_toolbox_cover_image` for a cover, `run_toolbox_copy_editor` for a copy edit. An image tool returns a public URL to place in Markdown as it is. `list_toolbox_runs` finds earlier runs.
-
-A change to the voice itself goes to GrowthX: give the person `voice_brief_app_url` from the guidelines read, as the `write` skill says.
+A change to the voice itself goes to GrowthX: give the person `voice_brief_app_url` from the guidelines read, as the `page-creation-write-article` skill says.

@@ -1,9 +1,9 @@
 ---
-name: analyze
-description: Analyzes how a GrowthX workspace's site performs, any page in the portfolio and not only GrowthX's, from Search Console, Analytics, AI traffic and AI visibility. Use when the person asks "what did our blog do last month", "which pages lost the most clicks since August", "what did the pages we published in Q3 do", "how is our AI visibility", "where does our traffic come from", "which pages compete for the same keyword", "how healthy is this page", "what changed after we rewrote it".
+name: insights-analyze-performance
+description: Analyzes how a GrowthX site and any of its pages perform in search, Analytics and AI answers. Use for "what did our blog do last month", "which pages lost clicks", "how is our AI visibility".
 ---
 
-# Analyze: the site and its pages
+# Analyze performance: the site and its pages
 
 Read the `growthx` skill's rules first. Every number comes from a tool; never estimate one. Say the dates each number covers.
 

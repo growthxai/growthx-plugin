@@ -1,9 +1,9 @@
 ---
-name: report
-description: Creates, reads, updates and shares the reports GrowthX generates (Progress Report, AI Engine Visibility, Competitive Landscape, Content Audit, SEO Overview and the rest). Use when the person asks "create a Progress Report for October", "what does the SEO Overview say", "show me the competitive landscape report", "update the report's period", "share the report", "what reports do we have".
+name: insights-create-report
+description: Creates, reads, updates and shares GrowthX reports (Progress Report, SEO Overview, AI Engine Visibility and more). Use for "create a Progress Report for October", "what does the SEO Overview say".
 ---
 
-# Report: the reports GrowthX generates
+# Create a report: the reports GrowthX generates
 
 Read the `growthx` skill's rules first.
 
@@ -17,6 +17,6 @@ Read the `growthx` skill's rules first.
 - Delete: `delete_report` is risky; preview, then confirm only on the person's yes in this conversation.
 - Share: give the person the report's `app_url`; sharing settings live on the report in GrowthX.
 
-For what the pages did over a window without a report, answer from the `analyze` skill's reads.
+For what the pages did over a window without a report, answer from the `insights-analyze-performance` skill's reads.
 
 End every answer about a report with its link: "Open it in GrowthX: <app_url>".

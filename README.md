@@ -34,7 +34,7 @@ codex mcp login growthx
 
 Or, after adding the marketplace, open `/plugins` in the Codex CLI, or the Plugins Directory in the ChatGPT desktop app (restart it first), pick the GrowthX marketplace and install. Sign in to GrowthX when asked.
 
-Codex has no check-in hook for this plugin: its edits don't name the file they changed, so the `write` skill runs the check-in script itself after each edit of `article.md`. Codex lists the plugin's hook for review; trusting it or not changes nothing.
+Codex has no check-in hook for this plugin: its edits don't name the file they changed, so the `page-creation-write-article` skill runs the check-in script itself after each edit of `article.md`. Codex lists the plugin's hook for review; trusting it or not changes nothing.
 
 ### ChatGPT workspace
 
@@ -70,25 +70,30 @@ Before submitting, these pages must answer 200 on HTTPS: https://growthx.ai (web
 
 ## Skills
 
-| Skill      | Job                                                                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `growthx`  | Routes a request to its job; workspace, links back, run handles, risky previews, error codes                                                     |
-| `write`    | A brief through its stages on its working folder: idea to brief, outline, draft, iterate, notes, follow-up research, figures, meta tags, publish |
-| `check`    | The check of a draft against the workspace's Learned Rules (`run_toolbox_writing_check`) and the other Toolbox tools                             |
-| `teach`    | Corrections that should become Learned Rules, and what they became                                                                               |
-| `analyze`  | Search Console, Analytics, AI traffic and visibility, pages, health, cannibalization                                                             |
-| `report`   | List, create, read, update and share reports                                                                                                     |
-| `context`  | Foundation documents, personas, competitors                                                                                                      |
-| `strategy` | The map, the queue, clusters, taxonomy, the send to production                                                                                   |
+| Skill | Job |
+| --- | --- |
+| `growthx` | Routes a request to its job; workspace, links back, run handles, risky previews, error codes |
+| `page-creation-start-brief` | The briefs to work on, and an idea turned into a brief after a demand check |
+| `page-creation-write-article` | A brief through its stages on its working folder: outline, draft, iterate, notes, follow-up research, figures, meta tags, publish |
+| `pages-portfolio-rewrite-page` | A rewrite of a live page, started as a new brief |
+| `writing-check-draft` | The check of a draft against the workspace's Learned Rules (`run_toolbox_writing_check`) |
+| `toolbox-run-tool` | The other Toolbox tools on a piece outside a brief: research, a chart, a cover, a copy edit |
+| `writing-teach-rules` | Corrections that should become Learned Rules, and what they became |
+| `context-update-documents` | Foundation documents, personas, competitors |
+| `strategy-plan-content` | The map, the queue, clusters, taxonomy, the send to production |
+| `insights-analyze-performance` | Search Console, Analytics, AI traffic and visibility, pages, health, cannibalization |
+| `insights-create-report` | List, create, read, update and share reports |
 
-Each skill's description carries the asks that start it, so people ask in their own words; `/growthx:write` and the others are shortcuts. A tool that isn't in a person's tool list isn't available to them; the skills say what to do instead.
+Skill names follow `<area>-<verb>-<object>`, where the area is the GrowthX product area the skill acts on.
+
+Each skill's description carries the asks that start it, so people ask in their own words; `/growthx:page-creation-write-article` and the others are shortcuts. A tool that isn't in a person's tool list isn't available to them; the skills say what to do instead.
 
 ## The working folder
 
-`check_out_page_brief` returns a manifest of files (path, signed link, sha256, bytes) and an upload link for `article.md`. The `write` skill saves that JSON to `<folder>/.growthx/checkout.json` and runs the pull script; after every edit to `article.md` the hook runs the check-in script.
+`check_out_page_brief` returns a manifest of files (path, signed link, sha256, bytes) and an upload link for `article.md`. The `page-creation-write-article` skill saves that JSON to `<folder>/.growthx/checkout.json` and runs the pull script; after every edit to `article.md` the hook runs the check-in script.
 
 ```
-skills/write/scripts/
+skills/page-creation-write-article/scripts/
   growthx-pull.mjs       download the manifest's files; --renew takes a renewed upload link only
   growthx-checkin.mjs    check editable files in; --confirm applies an upload that answered a preview
   growthx-hook.mjs       the PostToolUse hook in hooks/hooks.json

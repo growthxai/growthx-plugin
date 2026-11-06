@@ -49,10 +49,10 @@ function fixture({ openai = {}, icon = png(512, 512) } = {}) {
   });
   write("hooks/hooks.json", { hooks: { PostToolUse: [] } });
   write(
-    "skills/write/SKILL.md",
-    "---\nname: write\ndescription: Works a brief.\n---\n\n# Write\n",
+    "skills/page-creation-write-article/SKILL.md",
+    "---\nname: page-creation-write-article\ndescription: Works a brief.\n---\n\n# Write\n",
   );
-  write("skills/write/scripts/growthx-pull.mjs", "// pull\n");
+  write("skills/page-creation-write-article/scripts/growthx-pull.mjs", "// pull\n");
   write("openai.json", {
     description: "For ChatGPT and Codex.",
     interface: {
@@ -119,8 +119,8 @@ test("builds the portable plugin.json and mcp.json from the Claude layout", () =
 test("copies skills and assets, and leaves out hooks and the Claude manifests", () => {
   const result = build({ root: fixture(), zip: false });
   const has = (rel) => fs.existsSync(path.join(result.pluginDir, rel));
-  assert.ok(has("skills/write/SKILL.md"));
-  assert.ok(has("skills/write/scripts/growthx-pull.mjs"));
+  assert.ok(has("skills/page-creation-write-article/SKILL.md"));
+  assert.ok(has("skills/page-creation-write-article/scripts/growthx-pull.mjs"));
   assert.ok(has("assets/icon.png"));
   assert.ok(!has("hooks"));
   assert.ok(!has(".claude-plugin"));
@@ -180,19 +180,19 @@ test("a non-square icon and too many starter prompts fail", () => {
 test("a skill without a description fails", () => {
   const root = fixture();
   fs.writeFileSync(
-    path.join(root, "skills/write/SKILL.md"),
-    "---\nname: write\n---\n\nBody\n",
+    path.join(root, "skills/page-creation-write-article/SKILL.md"),
+    "---\nname: page-creation-write-article\n---\n\nBody\n",
   );
   assert.match(
     build({ root, zip: false }).errors.join("\n"),
-    /skills\/write\/SKILL\.md has no description/,
+    /skills\/page-creation-write-article\/SKILL\.md has no description/,
   );
 });
 
 test("a secret in a skill file fails", () => {
   const root = fixture();
   fs.writeFileSync(
-    path.join(root, "skills/write/scripts/growthx-pull.mjs"),
+    path.join(root, "skills/page-creation-write-article/scripts/growthx-pull.mjs"),
     `const key = "sk-${"a".repeat(32)}";\n`,
   );
   assert.match(

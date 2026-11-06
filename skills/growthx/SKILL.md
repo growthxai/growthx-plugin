@@ -9,17 +9,20 @@ GrowthX runs a company's content program: the strategy map, briefs and articles,
 
 ## Route the request to its job
 
-| The person wants to                                                                                                                                                               | Skill      | Starts with                                      |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------ |
-| Work on a brief or an article: "show me the briefs I should work on", "I have an idea for a topic", "is there demand for this", "address the comments on the draft", "rewrite /pricing", "publish it" | `write`    | `list_page_briefs`, `list_questions` with `like`, `create_page_rewrite_brief` |
-| Check a draft against the Learned Rules: "check this against our rules", "does this sound like us"                                                                              | `check`    | `run_toolbox_writing_check`                      |
-| Turn corrections into rules: "remember this for next time", or after a run of edits                                                                                               | `teach`    | `submit_writing_corrections`                     |
-| Keep the Context current: "update our ICP", "review our personas", "any new competitors?"                                                               | `context`  | `show_context_*`                                 |
-| Plan the strategy: "what should we write next", "which clusters are we weak in", "who beats us on pricing questions"                                                              | `strategy` | `list_opportunity_queue`, `list_questions`       |
-| Analyze performance: "what did our blog do last month", "which pages lost clicks", "how is our AI visibility"                                                                     | `analyze`  | `list_pages`, `show_gsc_site_traffic`            |
-| Report: "create a Progress Report", "what does the SEO Overview say", "share the report"                                                                                          | `report`   | `list_reports`, `create_report`                  |
+| The person wants to | Skill | Starts with |
+| --- | --- | --- |
+| Find the work or start from an idea: "show me the briefs I should work on", "I have an idea for a topic", "is there demand for this" | `page-creation-start-brief` | `list_page_briefs`, `list_questions` with `like` |
+| Work a brief to a published article: "open the brief on pilot pricing", "write the draft", "address the comments on the draft", "add a chart", "publish it" | `page-creation-write-article` | `check_out_page_brief`, `show_page_brief` |
+| Rewrite a live page: "rewrite /pricing", "refresh this page" | `pages-portfolio-rewrite-page` | `show_page`, `create_page_rewrite_brief` |
+| Check a draft against the Learned Rules: "check this against our rules", "does this sound like us" | `writing-check-draft` | `run_toolbox_writing_check` |
+| Use the Toolbox outside a brief: "research this for my newsletter", "make a chart of this", "copy edit this post" | `toolbox-run-tool` | `run_toolbox_deep_research`, `run_toolbox_figure` |
+| Turn corrections into rules: "remember this for next time", or after a run of edits | `writing-teach-rules` | `submit_writing_corrections` |
+| Keep the Context current: "update our ICP", "review our personas", "any new competitors?" | `context-update-documents` | `show_context_*` |
+| Plan the strategy: "what should we write next", "which clusters are we weak in", "who beats us on pricing questions" | `strategy-plan-content` | `list_opportunity_queue`, `list_questions` |
+| Analyze performance: "what did our blog do last month", "which pages lost clicks", "how is our AI visibility" | `insights-analyze-performance` | `list_pages`, `show_gsc_site_traffic` |
+| Report: "create a Progress Report", "what does the SEO Overview say", "share the report" | `insights-create-report` | `list_reports`, `create_report` |
 
-`/growthx:write` and the other commands are shortcuts. People ask in their own words; match the words to the table.
+`/growthx:page-creation-write-article` and the other commands are shortcuts. People ask in their own words; match the words to the table.
 
 ## Rules for every GrowthX call
 
@@ -40,9 +43,9 @@ When it's done, pull the brief again or read the outline with show_page_brief (i
 
 **Previews and risky actions.** A write tool answers a preview first and applies with `confirm: true`. Four kinds of action are risky: a tool that can take one lists those kinds in its `_meta["growthx/risky"]`, and its preview says when this call is one. The kinds: publishing live, unpublishing or changing a live page's slug; deleting or archiving records; changing what steers every article (foundation documents, the Writing Profile and its Learned Rules); bulk changes of more than about 10 records. A preview that says the call is risky needs the person's yes in this conversation before confirm: true, even when they asked for the outcome earlier. A preview without it can be confirmed when the person asked for that outcome.
 
-**Errors.** Tool errors carry a `code`. Branch on it, don't retry blindly: `not_found` (wrong id or no access), `permission_denied` (this role can't; say who can), `document_locked` (someone is editing; ask before `force_lock_takeover: true`), `document_changed` (read again, then retry), `rulebook_not_law` (the workspace has no Learned Rules yet), `link_expired` (renew through the check-out tool; the write skill says how).
+**Errors.** Tool errors carry a `code`. Branch on it, don't retry blindly: `not_found` (wrong id or no access), `permission_denied` (this role can't; say who can), `document_locked` (someone is editing; ask before `force_lock_takeover: true`), `document_changed` (read again, then retry), `rulebook_not_law` (the workspace has no Learned Rules yet), `link_expired` (renew through the check-out tool; the `page-creation-write-article` skill says how).
 
-**Working folders.** Where you can run commands on the person's files (Claude Code, Codex), a record you work on checks out as a folder of files (a brief, or the Context). Read with your file tools, search with grep, edit in place; `.growthx/state.json` tracks each file's hash, base and upload link. The `write` skill holds the folder rules.
+**Working folders.** Where you can run commands on the person's files (Claude Code, Codex), a record you work on checks out as a folder of files (a brief, or the Context). Read with your file tools, search with grep, edit in place; `.growthx/state.json` tracks each file's hash, base and upload link. The `page-creation-write-article` skill holds the folder rules.
 
 **Names.** The product is GrowthX. Article review comments are "notes". Research Claude adds to a brief is "follow-up research"; the drafting run's research is the "research report".
 
