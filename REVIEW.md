@@ -1,0 +1,17 @@
+# Review rules
+
+The CI reviewer (`growthxai/ci-review-rb`) reads this file and the files it names. The repo's working rules live in [.claude/CLAUDE.md](.claude/CLAUDE.md): read it in full before judging a change. The forbidden terms are in [script/forbidden-terms.txt](script/forbidden-terms.txt).
+
+## Severity
+
+Rule text here overrides the reviewer's default calibration for the named case; quote the line you apply.
+
+- A skill, the README, `openai.json` or a `.claude-plugin/` manifest names a staff-only tool, a client or person, a product internal (class names, infrastructure, model vendors, plans or phases) or states who is authorized: required.
+- A skill write that applies without a preview, or a risky action confirmed without the person's yes in the conversation: required.
+- A shipped path changed (`skills/`, `hooks/`, `assets/`, `.claude-plugin/`, `.mcp.json`, `openai.json`, `README.md`, `LICENSE`) with no `version` bump in `.claude-plugin/plugin.json`: required.
+- A Claude-only piece (`${CLAUDE_SKILL_DIR}`, `${CLAUDE_PLUGIN_ROOT}`, the hook) used with no fallback for ChatGPT and Codex: required.
+- A skill named outside `<area>-<verb>-<object>` (the one exception is `growthx`), or a description over 200 characters: strong.
+- A skill that reimplements what a GrowthX tool already does instead of calling it: strong.
+- A tool name in a skill that the GrowthX server doesn't register: strong.
+- Wording, ordering or formatting in a skill body that changes no behaviour: optional.
+- A change under `script/`, `bin/` or `test/` alone: judge the code; it ships to no install, so no version bump is due.

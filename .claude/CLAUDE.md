@@ -66,7 +66,7 @@ Findings that survive go in the PR body, including the suggestions refused and w
 
 ## Reviewing changes
 
-Before reviewing any diff here, local or CI, read this file, `script/forbidden-terms.txt` for the terms a client must not read, and `skills/lean-docs/BUDGETS.md` in dev-skills for the description and body caps. Those are this repo's review rules; there is no separate review file. The CI reviewer reads this section, so a rule not reachable from here is a rule nobody applies.
+Before reviewing any diff here, local or CI, read this file, `script/forbidden-terms.txt` for the terms a client must not read, and `skills/lean-docs/BUDGETS.md` in dev-skills for the description and body caps. Those are this repo's review rules. The CI reviewer (`growthxai/ci-review-rb`) reads only the root `CLAUDE.md` and `REVIEW.md`, so the root `REVIEW.md` points it here and carries the severity calibration; a rule not reachable from those two files is a rule the CI reviewer never applies.
 
 Findings a review files on sight:
 
