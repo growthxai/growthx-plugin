@@ -454,7 +454,7 @@ export async function pull(dir, options = {}) {
   const manifestFile = options.manifest || paths.checkout;
   if (!fs.existsSync(manifestFile)) {
     throw new Error(
-      `No check-out result at ${manifestFile}. Save the check-out tool's JSON result there first.`,
+      `No check-out result at ${manifestFile}. Call ${options.tool || "the check-out tool"} and save its whole JSON result there first.`,
     );
   }
   ignoreMetaInGit(dir);

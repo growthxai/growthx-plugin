@@ -37,7 +37,7 @@ Scripts: `${CLAUDE_SKILL_DIR}` is this skill's folder, the one that holds this S
 3. Run `node ${CLAUDE_SKILL_DIR}/scripts/growthx-pull.mjs <brief-slug> --tool check_out_page_brief --record-id <page_brief_id>` from the folder that holds `<brief-slug>/`.
 4. Tell the person what's there and what the open step is, ending with "Open it in GrowthX: <app_url>".
 
-The script downloads each file it doesn't already hold at that hash and keeps any `article.md` with edits not checked in. Check out after a long run (outline, draft, rewrite) finishes, not before it starts, so the links are minted when editing begins. Pull again at the start of a session; only what changed in GrowthX is replaced.
+The script downloads each file it doesn't already hold at that hash and keeps any `article.md` with edits not checked in. Check out after a long run (outline, draft, rewrite) finishes, not before it starts, so the links are minted when editing begins. Pull again at the start of a session; only what changed in GrowthX is replaced. Pulling again always means steps 1 to 3: a successful pull deletes `checkout.json`, and only a new check-out lists new files such as a research follow-up.
 
 Links last 8 hours. Network access to os.growthx.ai is required; when the pull script says it can't reach GrowthX, tell the person the setting it names, and work through the MCP reads instead (below).
 
@@ -68,7 +68,7 @@ Where you can't run commands on the person's files, or without network access, w
 
 **Outline and coverage.** `generate_page_brief_outline` starts the outline (a run handle). `run_page_brief_coverage_analysis` scores how much of the brief's questions the outline covers; `show_page_brief_coverage` reads the result; `auto_improve_page_brief_coverage` raises it. Pull again when a run finishes, or read the outline with `show_page_brief` (`include: outline`).
 
-**Draft.** Before writing, read `writing/guidelines.md` (the Voice Brief and the sections of the Learned Rules you are writing), `writing/trusted-facts.md` and `research/`. `generate_page_brief_article` writes the draft in GrowthX (about an hour; a run handle); check out or pull again when it's done. To write the draft yourself, write `article.md`; it checks in with the turn like any edit.
+**Draft.** Before writing, read `writing/guidelines.md` (the Voice Brief and the sections of the Learned Rules you are writing), `writing/trusted-facts.md` and `research/`. `generate_page_brief_article` writes the draft in GrowthX (about an hour; a run handle); check out when it's done. To write the draft yourself, write `article.md`; it checks in with the turn like any edit.
 
 **Iterate.** The person edits `article.md` in code mode or comments on its lines, and tells you what to change. Edit the file; the turn's check-in (Check in, above) sends it and the open GrowthX editor reloads with the change. Name the section you changed and where its source is (a file in `research/`).
 
