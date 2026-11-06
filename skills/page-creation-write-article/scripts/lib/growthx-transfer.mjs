@@ -145,12 +145,24 @@ function insideFolder(dir, rel) {
 }
 
 // The folder's state holds tokens, so .growthx/ ignores itself: a folder checked out inside a git
-// repository never commits them. A .gitignore already there is the person's and stays.
+// repository never commits them. A .gitignore already there keeps its lines; the files that carry
+// tokens are added after its last `!` line, since the last matching line wins.
+const TOKEN_FILES = ["state.json", "checkout.json", "renew.json"];
+
 function ignoreMetaInGit(dir) {
   const file = path.join(dir, META_DIR, ".gitignore");
-  if (fs.existsSync(file)) return;
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, "*\n");
+  if (!fs.existsSync(file)) {
+    fs.writeFileSync(file, "*\n");
+    return;
+  }
+  const existing = fs.readFileSync(file, "utf8");
+  const lines = existing.split("\n").map((line) => line.trim());
+  const lastException = lines.findLastIndex((line) => line.startsWith("!"));
+  const ignoredAfter = (name) => lines.findLastIndex((line) => line === name || line === "*") > lastException;
+  const missing = TOKEN_FILES.filter((name) => !ignoredAfter(name));
+  if (missing.length === 0) return;
+  fs.writeFileSync(file, `${existing}${existing.endsWith("\n") || !existing ? "" : "\n"}${missing.join("\n")}\n`);
 }
 
 export function readState(dir) {
@@ -468,7 +480,7 @@ export async function pull(dir, options = {}) {
   };
   const knownFiles = previous?.files || {};
 
-  const report = { downloaded: [], unchanged: [], kept: [], failed: [] };
+  const report = { downloaded: [], unchanged: [], kept: [], failed: [], conflicts: [] };
   let rateLimited = null;
   for (const entry of manifestEntries(manifest)) {
     const rel = entry.path || options.path || "document.md";
@@ -497,18 +509,28 @@ export async function pull(dir, options = {}) {
       localSha !== entry.sha256 &&
       (!known || localSha !== known.sha256)
     ) {
-      keep();
+      // An editable file this folder never pulled has no upload link to check it in with.
+      if (isEditable(entry) && !known)
+        report.conflicts.push(
+          `${rel} was already here and isn't GrowthX's copy, so it was kept and isn't linked to GrowthX. ` +
+            `Rename it and pull again to take GrowthX's copy, then carry over what the person wants from the renamed file.`,
+        );
+      else keep();
       continue;
     }
 
     // Unchanged here since a pull of the same text, and either a retry of that same result or a
-    // result older than the check-in that moved the file: nothing newer, and a check-in since
-    // must not be undone. A fresh check-out of the same text falls through and takes its links.
+    // result older than the check-in that moved the file (it names the base the file was pulled
+    // from): nothing newer, and a check-in since must not be undone. A fresh check-out falls
+    // through and takes its links, and its text when GrowthX went back to what was first pulled.
+    const olderResult =
+      known?.pulled_base_version == null ||
+      String(entry.base_version) === String(known.pulled_base_version);
     if (
       local &&
       known?.manifest_sha256 === entry.sha256 &&
       localSha === known.sha256 &&
-      (localSha !== entry.sha256 || known.checkout_sha256 === checkoutSha)
+      ((localSha !== entry.sha256 && olderResult) || known.checkout_sha256 === checkoutSha)
     ) {
       report.unchanged.push(rel);
       continue;
@@ -543,6 +565,7 @@ export async function pull(dir, options = {}) {
         document_id: entry.document_id ?? known?.document_id,
         content_hash: entry.content_hash,
         base_version: entry.base_version,
+        pulled_base_version: entry.base_version,
         upload_url: entry.upload_url || null,
         upload_token: entry.upload_token || null,
         checked_in_sha256: record.sha256,
@@ -567,7 +590,12 @@ export async function pull(dir, options = {}) {
       report.kept.push(
         `${rel} was still checking in, so the pull left it alone. Pull again to refresh it.`,
       );
-    else report[bytes === local ? "unchanged" : "downloaded"].push(rel);
+    else {
+      report[bytes === local ? "unchanged" : "downloaded"].push(rel);
+      // Fresh links replace any expired one, so its renewal handoff is settled.
+      if (isEditable(entry) && readRenewals(dir)[rel])
+        await updateRenewals(dir, (files) => delete files[rel]);
+    }
   }
 
   await updateState(
@@ -578,12 +606,13 @@ export async function pull(dir, options = {}) {
     { create: true },
   );
   // Its links live in state.json now. After a failed download it stays, so pulling again retries.
-  const incomplete = report.failed.length > 0 || rateLimited;
+  const incomplete = report.failed.length > 0 || report.conflicts.length > 0 || rateLimited;
   if (!incomplete) fs.rmSync(manifestFile, { force: true });
 
   const lines = [
     `Pulled ${report.downloaded.length + report.unchanged.length} files (${report.downloaded.length} downloaded, ${report.unchanged.length} already current).`,
     ...report.kept,
+    ...report.conflicts,
     ...report.failed.map((line) => `Couldn't download ${line}`),
     ...(rateLimited
       ? [`The pull stopped: ${rateLimited.message.replace("try again", "pull again")}`]

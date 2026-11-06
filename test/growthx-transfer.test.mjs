@@ -277,11 +277,68 @@ test("a checked-out folder's .growthx/ ignores itself in git, so its tokens are 
   assert.match(status, /article\.md/);
 });
 
-test("a .gitignore the person changed in .growthx/ is left as it is", async () => {
+test("a .gitignore the person changed in .growthx/ keeps their lines and still ignores the token files", async () => {
   fs.mkdirSync(path.join(dir, ".growthx"), { recursive: true });
   fs.writeFileSync(path.join(dir, ".growthx/.gitignore"), "*\n!notes.md\n");
   await checkedOut();
-  assert.equal(fs.readFileSync(path.join(dir, ".growthx/.gitignore"), "utf8"), "*\n!notes.md\n");
+  assert.equal(
+    fs.readFileSync(path.join(dir, ".growthx/.gitignore"), "utf8"),
+    "*\n!notes.md\nstate.json\ncheckout.json\nrenew.json\n",
+  );
+
+  await checkedOut();
+  assert.match(fs.readFileSync(path.join(dir, ".growthx/.gitignore"), "utf8"), /renew\.json\n$/);
+  assert.equal(fs.readFileSync(path.join(dir, ".growthx/.gitignore"), "utf8").match(/state\.json/g).length, 1);
+});
+
+test("an article.md already in the folder and never pulled is kept, and the pull stays open", async () => {
+  writeArticle("# My own draft\n");
+  checkOut();
+  const result = await pull(dir, { tool: "check_out_page_brief" });
+  assert.equal(result.code, EXIT.ERROR);
+  assert.match(result.message, /article\.md was already here and isn't GrowthX's copy/);
+  assert.doesNotMatch(result.message, /Check it in/);
+  assert.equal(article(), "# My own draft\n");
+  assert.ok(fs.existsSync(path.join(dir, ".growthx/checkout.json")), "kept for the pull after the rename");
+});
+
+test("a fresh check-out that brings back the first-pulled text on a newer base replaces the checked-in copy", async () => {
+  await checkedOut();
+  onUpload = () => applied(2);
+  writeArticle(`${ARTICLE_V0}\nA1\n`);
+  assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.OK);
+
+  checkOut({ baseVersion: "v3", uploadPath: "/upload/3" });
+  const result = await pull(dir, { tool: "check_out_page_brief" });
+  assert.equal(result.code, EXIT.OK, result.message);
+  assert.equal(article(), ARTICLE_V0);
+  assert.equal(readState(dir).files["article.md"].base_version, "v3");
+});
+
+test("a fresh pull that takes new links for a file settles its expired-link handoff", async () => {
+  await checkedOut();
+  onUpload = () => ({ status: 410, json: { error: { code: "link_expired" } } });
+  writeArticle(`${ARTICLE_V0}\nA1\n`);
+  assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.RENEW);
+  assert.ok(fs.existsSync(path.join(dir, ".growthx/renew.json")));
+
+  writeArticle(ARTICLE_V0);
+  checkOut({ baseVersion: "v3", uploadPath: "/upload/3" });
+  assert.equal((await pull(dir, { tool: "check_out_page_brief" })).code, EXIT.OK);
+  assert.ok(!fs.existsSync(path.join(dir, ".growthx/renew.json")));
+});
+
+test("an older check-out result naming the pulled base never undoes a check-in", async () => {
+  checkOut();
+  const older = fs.readFileSync(path.join(dir, ".growthx/checkout.json"));
+  assert.equal((await pull(dir, { tool: "check_out_page_brief" })).code, EXIT.OK);
+  onUpload = () => applied(2);
+  writeArticle(`${ARTICLE_V0}\nA1\n`);
+  await checkIn(dir, { paths: ["article.md"] });
+
+  fs.writeFileSync(path.join(dir, ".growthx/checkout.json"), older);
+  await pull(dir, { tool: "check_out_page_brief" });
+  assert.equal(article(), `${ARTICLE_V0}\nA1\n`);
 });
 
 test("a check-out result saved without its tokens fails the download with a clear message", async () => {
