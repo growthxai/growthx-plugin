@@ -146,6 +146,13 @@ const pull = (...args) => recorded(pullRaw(...args));
 const checkIn = (...args) => recorded(checkInRaw(...args));
 const runHook = (...args) => recorded(runHookRaw(...args));
 
+// One turn through the hook: an edit to the folder's article.md, then the turn's end.
+async function hookTurn(options = {}, stop = {}) {
+  const pendingDir = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-pending-"));
+  await runHook({ hook_event_name: "PostToolUse", session_id: "turn", tool_input: { file_path: path.join(dir, "article.md") } }, { pendingDir });
+  return runHook({ hook_event_name: "Stop", session_id: "turn", ...stop }, { ...options, pendingDir });
+}
+
 // --- helpers -------------------------------------------------------------------------------
 
 const ARTICLE_V0 =
@@ -688,22 +695,15 @@ test("a risky upload answers a preview, applies nothing and never confirms by it
   assert.match(preview.message, /only on their yes in this conversation/);
   assert.doesNotMatch(preview.message, /^Checked in/m);
 
-  // The hook surfaces the same preview and claims no check-in.
-  const hooked = await runHook({
-    tool_input: { file_path: path.join(dir, "article.md") },
-  });
+  // The hook stops Claude on the same preview and claims no check-in.
+  const hooked = await hookTurn();
   assert.equal(hooked.code, EXIT.PREVIEW);
-  assert.match(
-    hooked.output.hookSpecificOutput.additionalContext,
-    /Preview, nothing changed[\s\S]*Show the person this preview and ask/,
-  );
+  assert.equal(hooked.output.decision, "block");
+  assert.match(hooked.output.reason, /Preview, nothing changed[\s\S]*Show the person this preview and ask/);
   assert.equal(hooked.output.systemMessage, undefined);
 
   // Even a hook call carrying confirm sends none: only the person's explicit check-in does.
-  await runHook(
-    { tool_input: { file_path: path.join(dir, "article.md") } },
-    { confirm: true },
-  );
+  await hookTurn({ confirm: true });
   assert.ok(uploads.every((u) => !u.path.includes("confirm")));
   const file = readState(dir).files["article.md"];
   assert.equal(file.base_version, "v0");
@@ -1227,38 +1227,63 @@ test("after the renewed link expires too, a renewal on the saved base recovers a
 
 // --- the hook ------------------------------------------------------------------------------
 
-test("the hook checks in an edited article.md and tells Claude the result", async () => {
+test("the hook checks in an article.md edited several times once, when the turn ends", async () => {
   await checkedOut();
   onUpload = () => applied(2);
-  writeArticle(`${ARTICLE_V0}\nA1\n`);
-  const result = await runHook({
-    hook_event_name: "PostToolUse",
-    tool_name: "Edit",
-    tool_input: { file_path: path.join(dir, "article.md") },
-  });
-  assert.equal(result.output.hookSpecificOutput.hookEventName, "PostToolUse");
-  assert.match(
-    result.output.hookSpecificOutput.additionalContext,
-    /Checked in: 1 section changed/,
-  );
-  assert.equal(
-    result.output.systemMessage,
-    'GrowthX: Checked in: 1 section changed ("Why pilots stall").',
-  );
+  const pendingDir = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-pending-"));
+  const edit = { hook_event_name: "PostToolUse", session_id: "s1", tool_name: "Edit", tool_input: { file_path: path.join(dir, "article.md") } };
+
+  for (const line of ["A1", "A2", "A3"]) {
+    writeArticle(`${ARTICLE_V0}\n${line}\n`);
+    assert.equal(await runHook(edit, { pendingDir }), null);
+  }
+  assert.equal(uploads.length, 0);
+
+  const result = await runHook({ hook_event_name: "Stop", session_id: "s1", stop_hook_active: false }, { pendingDir });
+  assert.equal(uploads.length, 1);
+  assert.equal(uploads[0].body, `${ARTICLE_V0}\nA3\n`);
+  assert.equal(result.output.decision, undefined);
+  assert.equal(result.output.systemMessage, 'GrowthX: Checked in: 1 section changed ("Why pilots stall").');
+
+  assert.equal(await runHook({ hook_event_name: "Stop", session_id: "s1" }, { pendingDir }), null);
+  assert.equal(uploads.length, 1);
 });
 
-test("the hook ignores other files and folders that aren't checked out", async () => {
+test("a result Claude must act on blocks the stop once, then only reports", async () => {
   await checkedOut();
-  assert.equal(
-    await runHook({ tool_input: { file_path: path.join(dir, "brief.md") } }),
-    null,
-  );
+  onUpload = previewOrApply;
+  writeArticle(`${ARTICLE_V0}\nMore.\n`);
+
+  const blocked = await hookTurn();
+  assert.equal(blocked.output.decision, "block");
+
+  const reported = await hookTurn({}, { stop_hook_active: true });
+  assert.equal(reported.output.decision, undefined);
+  assert.match(reported.output.systemMessage, /^GrowthX: /);
+});
+
+test("a clean check-in with more to say than its first line still reaches Claude", async () => {
+  await checkedOut();
+  files["merged-1"] = `${ARTICLE_V0.replace("Three models.", "Four models, says GrowthX.")}\nA1\n`;
+  onUpload = () => applied(2, { merged: true, article_url: fileUrl, article_token: downloadToken("merged-1") });
+  writeArticle(`${ARTICLE_V0}\nA1\n`);
+
+  const result = await hookTurn();
+  assert.equal(result.code, EXIT.OK);
+  assert.equal(result.output.decision, "block");
+  assert.match(result.output.reason, /now holds the merged text/);
+});
+
+test("the hook ignores other files, folders that aren't checked out, and other sessions", async () => {
+  await checkedOut();
+  const pendingDir = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-pending-"));
   const loose = fs.mkdtempSync(path.join(os.tmpdir(), "loose-"));
-  assert.equal(
-    await runHook({
-      tool_input: { file_path: path.join(loose, "article.md") },
-    }),
-    null,
-  );
+  for (const file of [path.join(dir, "brief.md"), path.join(loose, "article.md")]) {
+    assert.equal(await runHook({ hook_event_name: "PostToolUse", session_id: "s1", tool_input: { file_path: file } }, { pendingDir }), null);
+  }
+  writeArticle(`${ARTICLE_V0}\nA1\n`);
+  await runHook({ hook_event_name: "PostToolUse", session_id: "s2", tool_input: { file_path: path.join(dir, "article.md") } }, { pendingDir });
+
+  assert.equal(await runHook({ hook_event_name: "Stop", session_id: "s1" }, { pendingDir }), null);
   assert.equal(uploads.length, 0);
 });

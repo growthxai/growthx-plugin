@@ -16,6 +16,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -1148,40 +1149,70 @@ async function unreachable(dir, rel, error) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The PostToolUse hook: after Claude edits or writes an article.md inside a checked-out folder,
-// check it in and tell Claude what happened.
+// The hook. After an edit or write to an article.md inside a checked-out folder (PostToolUse), it
+// only notes the folder; when Claude's turn ends (Stop), it checks each noted article.md in once.
+// One check-in per turn instead of one per edit keeps a drafting session to a few versions.
 
 export async function runHook(input, options = {}) {
+  const pending = path.join(
+    options.pendingDir ?? path.join(os.tmpdir(), "growthx-pending"),
+    String(input?.session_id || "session").replace(/[^\w-]/g, "_"),
+  );
+  return input?.hook_event_name === "Stop"
+    ? checkInPending(pending, input, options)
+    : notePending(pending, input);
+}
+
+function notePending(pending, input) {
   const filePath = input?.tool_input?.file_path;
   if (!filePath || path.basename(filePath) !== "article.md") return null;
   const dir = path.dirname(path.resolve(input.cwd || ".", filePath));
   if (!fs.existsSync(metaPaths(dir).state)) return null;
 
-  let result;
-  try {
-    // Never confirm: a preview goes to the person, whose yes runs the check-in with --confirm.
-    result = await checkIn(dir, {
-      ...options,
-      confirm: false,
-      paths: ["article.md"],
-    });
-  } catch (error) {
-    result = {
-      code: EXIT.ERROR,
-      message: `article.md wasn't checked in: ${error.message} Check it in on the next turn.`,
-    };
-  }
-  if (result.quiet) return null;
+  // One file per folder, named by its path's hash, so edits noting the same folder never race.
+  fs.mkdirSync(pending, { recursive: true });
+  fs.writeFileSync(path.join(pending, sha256(dir)), dir);
+  return null;
+}
 
-  const output = {
-    hookSpecificOutput: {
-      hookEventName: "PostToolUse",
-      additionalContext: `GrowthX check-in of ${path.join(dir, "article.md")}:\n${result.message}`,
-    },
-  };
-  if (result.code === EXIT.OK)
-    output.systemMessage = `GrowthX: ${result.message.split("\n")[0]}`;
-  return { output, code: result.code };
+async function checkInPending(pending, input, options) {
+  const noted = fs.existsSync(pending) ? fs.readdirSync(pending) : [];
+  const reports = [];
+  for (const name of noted) {
+    const marker = path.join(pending, name);
+    const dir = fs.readFileSync(marker, "utf8");
+    fs.rmSync(marker, { force: true });
+    if (!fs.existsSync(metaPaths(dir).state)) continue;
+
+    let result;
+    try {
+      // Never confirm: a preview goes to the person, whose yes runs the check-in with --confirm.
+      result = await checkIn(dir, { ...options, confirm: false, paths: ["article.md"] });
+    } catch (error) {
+      result = {
+        code: EXIT.ERROR,
+        message: `article.md wasn't checked in: ${error.message} Check it in on the next turn.`,
+      };
+    }
+    if (!result.quiet) reports.push({ dir, ...result });
+  }
+  if (reports.length === 0) return null;
+
+  // A failed check-in, or a clean one with more to say than its first line (text that replaced
+  // GrowthX's, lost formatting, a merged article.md), blocks the stop so Claude reads it and tells
+  // the person; stop_hook_active means this turn already continued once, so it only reports.
+  const forClaude = reports.filter((report) => report.code !== EXIT.OK || report.message.includes("\n"));
+  const code = reports.find((report) => report.code !== EXIT.OK)?.code ?? EXIT.OK;
+  if (forClaude.length > 0 && !input.stop_hook_active) {
+    const reason = forClaude
+      .map((report) => `GrowthX check-in of ${path.join(report.dir, "article.md")}:\n${report.message}`)
+      .join("\n\n");
+    return { output: { decision: "block", reason }, code };
+  }
+  const systemMessage = reports
+    .map((report) => `GrowthX: ${report.message.split("\n")[0]}`)
+    .join("\n");
+  return { output: { systemMessage }, code };
 }
 
 // ---------------------------------------------------------------------------------------------

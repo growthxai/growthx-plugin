@@ -18,7 +18,7 @@ Where you can run commands on the person's files (Claude Code, Codex), a brief c
 
 ```
 <brief-slug>/
-  article.md                  checked in to GrowthX after every edit
+  article.md                  checked in to GrowthX at the end of each turn you edit it
   brief.md                    title, keyword, intent, direction, outline, coverage
   research/                   00-drafting.md (the research report), then one file per follow-up
   context/                    company-overview.md, product-features.md, competitors.md, personas/
@@ -44,8 +44,8 @@ Links last 8 hours. Network access to os.growthx.ai is required; when the pull s
 ### Check in
 
 - At the start of each turn, run `node ${CLAUDE_SKILL_DIR}/scripts/growthx-checkin.mjs <brief-slug>`. It compares each editable file with the hash GrowthX last accepted and checks in what the person changed by hand.
-- After every edit or write to `article.md`: in Claude Code, the plugin's hook checks it in and reports the result as additional context, for example `Checked in: 1 section changed ("Why pilots stall").` Everywhere else there is no hook, so run the check-in script yourself after each edit. In Claude Code, run it yourself when no hook result appears after an edit.
-- Before a publish preview, run the check-in, so the published text is the folder's text.
+- At the end of a turn that edited `article.md`: in Claude Code, the plugin's hook checks it in once, however many edits the turn made. A clean check-in reaches the person, not you, so say what you changed and don't say it was checked in. When the check-in needs you (a preview, an expired link, a merged copy, a refusal, text that replaced GrowthX's or lost formatting), the turn continues with the script's message: do what the table below says for it, then end the turn. Everywhere else there is no hook, so run the check-in script yourself once your edits for the turn are done, before your last message.
+- Before a tool that reads the article in GrowthX in the same turn as your edits (a publish preview, a draft check, completing a review), run the check-in yourself first. The end-of-turn check-in comes after your last message, so without it GrowthX reads the text from before your edits.
 
 What the check-in script's exit code means, and what to do:
 
@@ -68,9 +68,9 @@ Where you can't run commands on the person's files, or without network access, w
 
 **Outline and coverage.** `generate_page_brief_outline` starts the outline (a run handle). `run_page_brief_coverage_analysis` scores how much of the brief's questions the outline covers; `show_page_brief_coverage` reads the result; `auto_improve_page_brief_coverage` raises it. Pull again when a run finishes, or read the outline with `show_page_brief` (`include: outline`).
 
-**Draft.** Before writing, read `writing/guidelines.md` (the Voice Brief and the sections of the Learned Rules you are writing), `writing/trusted-facts.md` and `research/`. `generate_page_brief_article` writes the draft in GrowthX (about an hour; a run handle); check out or pull again when it's done. To write the draft yourself, write `article.md` and let it check in.
+**Draft.** Before writing, read `writing/guidelines.md` (the Voice Brief and the sections of the Learned Rules you are writing), `writing/trusted-facts.md` and `research/`. `generate_page_brief_article` writes the draft in GrowthX (about an hour; a run handle); check out or pull again when it's done. To write the draft yourself, write `article.md`; it checks in with the turn like any edit.
 
-**Iterate.** The person edits `article.md` in code mode or comments on its lines, and tells you what to change. Edit the file; the hook checks it in, and the open GrowthX editor reloads with the change. Name the section you changed and where its source is (a file in `research/`).
+**Iterate.** The person edits `article.md` in code mode or comments on its lines, and tells you what to change. Edit the file; the turn's check-in (Check in, above) sends it and the open GrowthX editor reloads with the change. Name the section you changed and where its source is (a file in `research/`).
 
 **Review notes.** `list_page_brief_reviews` and `show_page_brief_review` read a reviewer's notes on the draft. Answer each note in the text, leave your own notes where a reviewer would with `create_page_brief_annotation`, and finish with `complete_page_brief_review` when the person agrees.
 

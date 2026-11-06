@@ -34,7 +34,7 @@ codex mcp login growthx
 
 Or, after adding the marketplace, open `/plugins` in the Codex CLI, or the Plugins Directory in the ChatGPT desktop app (restart it first), pick the GrowthX marketplace and install. Sign in to GrowthX when asked.
 
-Codex has no check-in hook for this plugin: its edits don't name the file they changed, so the `page-creation-write-article` skill runs the check-in script itself after each edit of `article.md`. Codex lists the plugin's hook for review; trusting it or not changes nothing.
+Codex has no check-in hook for this plugin: its edits don't name the file they changed, so the `page-creation-write-article` skill runs the check-in script itself once its edits to `article.md` for the turn are done. Codex lists the plugin's hook for review; trusting it or not changes nothing.
 
 ### ChatGPT workspace
 
@@ -90,13 +90,13 @@ Each skill's description carries the asks that start it, so people ask in their 
 
 ## The working folder
 
-`check_out_page_brief` returns a manifest of files (path, link and token, sha256, bytes) and an upload link and token for `article.md`. The `page-creation-write-article` skill saves that JSON to `<folder>/.growthx/checkout.json` and runs the pull script; after every edit to `article.md` the hook runs the check-in script.
+`check_out_page_brief` returns a manifest of files (path, link and token, sha256, bytes) and an upload link and token for `article.md`. The `page-creation-write-article` skill saves that JSON to `<folder>/.growthx/checkout.json` and runs the pull script; the hook notes each edit to `article.md` and checks it in once when Claude's turn ends.
 
 ```
 skills/page-creation-write-article/scripts/
   growthx-pull.mjs       download the manifest's files; --renew takes a renewed upload link only
   growthx-checkin.mjs    check editable files in; --confirm applies an upload that answered a preview
-  growthx-hook.mjs       the PostToolUse hook in hooks/hooks.json
+  growthx-hook.mjs       the PostToolUse and Stop hook in hooks/hooks.json
   lib/growthx-transfer.mjs
 ```
 
