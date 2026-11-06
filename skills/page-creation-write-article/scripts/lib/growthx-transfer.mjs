@@ -107,12 +107,26 @@ function readBytes(file) {
   }
 }
 
-// Resolves a manifest path inside the folder, refusing one that would land outside it.
+// Resolves a manifest path inside the folder, refusing one that would land outside it, by its
+// text or through a symlink: the deepest part of the path that exists must resolve inside too.
 function insideFolder(dir, rel) {
   const root = path.resolve(dir);
   const target = path.resolve(root, rel);
-  if (!target.startsWith(root + path.sep))
+  const refuse = () => {
     throw new Error(`Refusing path outside the folder: ${rel}`);
+  };
+  if (!target.startsWith(root + path.sep)) refuse();
+  const realRoot = fs.realpathSync(root);
+  let existing = target; // lstat, so a dangling symlink counts as existing and fails realpath
+  while (!fs.lstatSync(existing, { throwIfNoEntry: false }))
+    existing = path.dirname(existing);
+  let real;
+  try {
+    real = fs.realpathSync(existing);
+  } catch {
+    refuse();
+  }
+  if (real !== realRoot && !real.startsWith(realRoot + path.sep)) refuse();
   return target;
 }
 

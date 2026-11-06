@@ -197,6 +197,30 @@ test("pulling again replaces what changed in GrowthX and keeps an article with e
   assert.equal(readState(dir).files["article.md"].base_version, "v0"); // still the base the edit was made on
 });
 
+test("a manifest path through a symlinked folder that leaves the checkout is refused", async () => {
+  await checkedOut();
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "outside-"));
+  fs.symlinkSync(outside, path.join(dir, "context/linked"));
+  const manifest = checkOut();
+  files["context/linked/escape.md"] = "escaped\n";
+  manifest.files.push({
+    path: "context/linked/escape.md",
+    url: `${base}/files/context/linked/escape.md`,
+    sha256: sha256("escaped\n"),
+    bytes: 8,
+  });
+  fs.writeFileSync(
+    path.join(dir, ".growthx/checkout.json"),
+    JSON.stringify(manifest),
+  );
+
+  const result = await pull(dir, { tool: "check_out_page_brief" });
+  assert.equal(result.code, EXIT.ERROR);
+  assert.match(result.message, /context\/linked\/escape\.md: Refusing path outside the folder/);
+  assert.ok(!downloads.includes("context/linked/escape.md"));
+  assert.deepEqual(fs.readdirSync(outside), []);
+});
+
 test("an edit made while the download is in flight is kept, not replaced", async () => {
   await checkedOut();
   checkOut({ article: `${ARTICLE_V0}\nA GrowthX edit.\n`, baseVersion: "v5" });
