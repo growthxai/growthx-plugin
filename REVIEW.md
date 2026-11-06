@@ -13,5 +13,9 @@ Rule text here overrides the reviewer's default calibration for the named case; 
 - A skill named outside `<area>-<verb>-<object>` (the one exception is `growthx`), or a description over 200 characters: strong.
 - A skill that reimplements what a GrowthX tool already does instead of calling it: strong.
 - A tool name in a skill that the GrowthX server doesn't register: strong.
+- A changed `SKILL.md` whose PR body names no `gx:prompt-writer` pass: strong.
+- A changed `description` or trigger phrase with no `gx:blind-eval` result in the PR body: strong.
+- A changed skill with no run from this checkout (`claude --plugin-dir .`) recorded in the PR body: strong.
+- Client-facing phrasing a skill prescribes that uses a pattern from dev-skills' `docs/forbidden-prose.md`: strong.
 - Wording, ordering or formatting in a skill body that changes no behaviour: optional.
 - A change under `script/`, `bin/` or `test/` alone: judge the code; it ships to no install, so no version bump is due.

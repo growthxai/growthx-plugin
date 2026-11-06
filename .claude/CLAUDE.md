@@ -48,6 +48,15 @@ bin/release            from a clean main: tag v<version> and publish the GitHub 
 script/validate-plugin.sh   claude plugin validate --strict, then install into a scratch config and require enabled
 ```
 
+## Changing a skill
+
+A skill's text is a prompt: it steers every session that loads it. The `gx` plugin (dev-skills) carries the tools; its `skill-authoring` house notes hold the conventions, linked rather than restated here.
+
+- Prompt review: run the `gx:prompt-writer` agent on every changed `SKILL.md` and apply or answer its line-anchored replacements.
+- Routing: a change to a `description` or its trigger phrases gets a `gx:blind-eval`: one real request that must reach the skill, old text against new.
+- QA: run the changed skill from this checkout (`claude --plugin-dir .`), on a real workspace, as step 5 below says, and record what changed in the output in the PR body.
+- Client-facing output: where a skill shapes what Claude writes for a person (an analysis, a report, a check result), its phrasing guidance follows `docs/forbidden-prose.md` in dev-skills.
+
 ## Suggestions arriving from another session
 
 Most edits here start in an Atlas session: a handoff doc, a review write-up, a "change these skills" note. Treat each as testimony, not evidence, and run it through this before any edit.
