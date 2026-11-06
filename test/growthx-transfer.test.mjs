@@ -213,6 +213,33 @@ test("an edit made while the download is in flight is kept, not replaced", async
   assert.equal(readState(dir).files["article.md"].base_version, "v0");
 });
 
+test("a check-in that lands during a pull keeps its new link and base", async () => {
+  await checkedOut();
+  const edited = `${ARTICLE_V0}\nA local edit.\n`;
+  writeArticle(edited);
+  onUpload = () => ({
+    status: 409,
+    json: { error: { code: "document_locked", message: "Locked." } },
+  });
+  await checkIn(dir, { paths: ["article.md"] }); // the pull reads this outcome
+  onUpload = () => applied(2);
+  checkOut({ brief: "# Brief, revised\n" });
+  const release = gate("brief.md");
+  const pulling = pull(dir, { tool: "check_out_page_brief" });
+  await until(() => downloads.includes("brief.md"));
+
+  assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.OK);
+  release();
+  assert.equal((await pulling).code, EXIT.OK);
+
+  const state = readState(dir);
+  assert.equal(state.files["article.md"].upload_url, `${base}/upload/2`);
+  assert.equal(state.files["article.md"].base_version, "v1");
+  assert.equal(state.files["article.md"].checked_in_sha256, sha256(edited));
+  assert.equal(state.files["brief.md"].sha256, sha256("# Brief, revised\n"));
+  assert.equal(state.last_check_in.outcome, "applied");
+});
+
 // --- check-in ------------------------------------------------------------------------------
 
 test("a check-in saves the next upload link and base together; an unchanged file sends nothing", async () => {

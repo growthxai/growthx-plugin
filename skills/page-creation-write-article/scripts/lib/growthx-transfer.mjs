@@ -182,15 +182,18 @@ async function withLock(lockFile, { waitMs, staleMs = STALE_LOCK_MS }, fn) {
   }
 }
 
-// Read-modify-write of state.json under a short lock, so two files checked in at once
-// don't drop each other's links.
-async function updateState(dir, mutate) {
+// Read-modify-write of state.json under a short lock, so two files checked in at once, or a
+// check-in and a pull, don't drop each other's links. `create` starts a folder's first state.json.
+async function updateState(dir, mutate, { create = false } = {}) {
   const { locks, state } = metaPaths(dir);
   const result = await withLock(
     path.join(locks, "state.lock"),
     { waitMs: 15_000, staleMs: 60_000 },
     () => {
-      const current = readJson(state);
+      const current =
+        create && !fs.existsSync(state)
+          ? { version: 1, files: {} }
+          : readJson(state);
       mutate(current);
       writeJsonAtomic(state, current);
       return current;
@@ -337,17 +340,18 @@ export async function pull(dir, options = {}) {
       `Pass --tool with the check-out tool that made this result (${Object.keys(CHECK_OUT_TOOLS).join(", ")}).`,
     );
   }
-  const state = previous || { version: 1, files: {} };
-  Object.assign(state, {
+  const header = {
     tool,
     record_type: CHECK_OUT_TOOLS[tool].recordType,
     record_id:
       options.recordId || recordIdOf(manifest) || previous?.record_id || null,
     workspace: manifest.workspace || previous?.workspace || null,
     app_url: manifest.app_url || previous?.app_url || null,
-  });
+  };
+  const knownFiles = previous?.files || {};
 
   const report = { downloaded: [], unchanged: [], kept: [], failed: [] };
+  const refreshed = {};
   for (const entry of manifestEntries(manifest)) {
     const rel = entry.path || options.path || "document.md";
     let target;
@@ -357,7 +361,7 @@ export async function pull(dir, options = {}) {
       report.failed.push(`${rel}: ${error.message}`);
       continue;
     }
-    const known = state.files[rel];
+    const known = knownFiles[rel];
     const local = readBytes(target);
     const localSha = local && sha256(local);
 
@@ -414,14 +418,22 @@ export async function pull(dir, options = {}) {
         base_version: entry.base_version,
         upload_url: entry.upload_url || null,
         checked_in_sha256: record.sha256,
-        renewal: renewalFor(entry, state),
+        renewal: renewalFor(entry, header),
       });
     }
-    state.files[rel] = record;
+    refreshed[rel] = record;
   }
 
-  state.last_pull = new Date().toISOString();
-  writeJsonAtomic(paths.state, state);
+  // Merged into the state.json of now, not the snapshot read above: a check-in that landed
+  // during the downloads keeps its new link and base, since pull left that file alone.
+  await updateState(
+    dir,
+    (current) => {
+      Object.assign(current, header, { last_pull: new Date().toISOString() });
+      Object.assign(current.files, refreshed);
+    },
+    { create: true },
+  );
   fs.rmSync(manifestFile, { force: true }); // its links live in state.json now
 
   const lines = [
