@@ -259,6 +259,34 @@ test("pull keeps each file's download token, and an editable file's upload token
   assert.deepEqual(requests.filter((u) => u !== "/mcp/file"), [], "no query on a download");
 });
 
+test("a check-out result saved without its tokens fails the download with a clear message", async () => {
+  const manifest = checkOut();
+  for (const entry of manifest.files) delete entry.token;
+  fs.writeFileSync(path.join(dir, ".growthx/checkout.json"), JSON.stringify(manifest));
+  const result = await pull(dir, { tool: "check_out_page_brief" });
+  assert.equal(result.code, EXIT.ERROR);
+  assert.match(result.message, /brief\.md: .*token_required/);
+  assert.match(result.message, /whole JSON result/);
+  assert.ok(fs.existsSync(path.join(dir, ".growthx/checkout.json")), "kept for a retry");
+  assert.ok(!fs.existsSync(path.join(dir, "brief.md")));
+});
+
+test("a rate-limited pull stops at the first 429, keeps the check-out result and says when to pull again", async () => {
+  checkOut();
+  rateLimited = true;
+  const result = await pull(dir, { tool: "check_out_page_brief" });
+  assert.equal(result.code, EXIT.ERROR);
+  assert.match(result.message, /limiting requests/);
+  assert.match(result.message, /60 seconds/);
+  assert.equal(requests.length, 1, "no request after the 429");
+  assert.ok(fs.existsSync(path.join(dir, ".growthx/checkout.json")));
+
+  rateLimited = false;
+  const retried = await pull(dir, { tool: "check_out_page_brief" });
+  assert.equal(retried.code, EXIT.OK, retried.message);
+  assert.equal(article(), ARTICLE_V0);
+});
+
 test("a context file that changed between check-out and download records what arrived", async () => {
   const manifest = checkOut();
   files["context/company-overview.md"] = "Acme checks more things.\n";
@@ -714,6 +742,51 @@ test("an upload sends its token as a Bearer header and never in the URL", async 
   const file = readState(dir).files["article.md"];
   assert.equal(file.upload_url, fileUrl);
   assert.equal(file.content_hash, "h1");
+});
+
+test("an upload refused for a missing token (401) says so plainly and keeps the file pending", async () => {
+  await checkedOut();
+  const state = readState(dir);
+  delete state.files["article.md"].upload_token;
+  fs.writeFileSync(path.join(dir, ".growthx/state.json"), JSON.stringify(state));
+  onUpload = () => applied(2);
+  const edited = `${ARTICLE_V0}\nMore.\n`;
+  writeArticle(edited);
+
+  const result = await checkIn(dir, { paths: ["article.md"] });
+  assert.equal(result.code, EXIT.ERROR);
+  assert.match(result.message, /article\.md wasn't checked in/);
+  assert.match(result.message, /token_required/);
+  assert.match(result.message, /article\.md is kept/);
+  assert.equal(uploads.length, 0);
+  assert.equal(readState(dir).files["article.md"].checked_in_sha256, sha256(ARTICLE_V0));
+  assert.equal(readState(dir).last_check_in.outcome, "token_required");
+  assert.ok(!fs.existsSync(path.join(dir, ".growthx/renew.json")), "not an expired link");
+});
+
+test("a rate-limited upload (429) is not retried; it says when, and the next check-in lands it", async () => {
+  await checkedOut();
+  onUpload = () => applied(2);
+  const edited = `${ARTICLE_V0}\nMore.\n`;
+  writeArticle(edited);
+  rateLimited = true;
+  const sentBefore = requests.length;
+
+  const limited = await checkIn(dir, { paths: ["article.md"] });
+  assert.equal(limited.code, EXIT.ERROR);
+  assert.match(limited.message, /article\.md wasn't checked in/);
+  assert.match(limited.message, /limiting requests/);
+  assert.match(limited.message, /60 seconds/);
+  assert.equal(requests.length - sentBefore, 1, "no retry");
+  const file = readState(dir).files["article.md"];
+  assert.equal(uploadIdOf(file.upload_token), "/upload/1");
+  assert.equal(file.checked_in_sha256, sha256(ARTICLE_V0));
+  assert.equal(readState(dir).last_check_in.outcome, "rate_limited");
+
+  rateLimited = false;
+  const landed = await checkIn(dir);
+  assert.equal(landed.code, EXIT.OK, landed.message);
+  assert.equal(uploads.at(-1).body, edited);
 });
 
 test("an upload token GrowthX no longer accepts answers 410 and starts the renewal", async () => {

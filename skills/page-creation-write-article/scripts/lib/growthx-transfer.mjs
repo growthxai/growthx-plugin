@@ -263,6 +263,21 @@ async function updateRenewals(dir, mutate) {
 
 class Unreachable extends Error {}
 
+// GrowthX answered 429: the caller stops and says when to try again, rather than waiting inside a
+// hook that has 120 seconds in all.
+class RateLimited extends Error {
+  constructor(response) {
+    const seconds = Number.parseInt(response.headers.get("retry-after") ?? "", 10);
+    const wait = Number.isFinite(seconds) && seconds > 0 ? seconds : 60;
+    super(`GrowthX is limiting requests right now (rate_limited); try again in ${wait} seconds.`);
+    this.seconds = wait;
+  }
+}
+
+// A request without a token: the check-out result was saved without one, or the folder predates
+// tokens. Not the person's doing, and not an expired link.
+const TOKEN_REQUIRED = "GrowthX refused it without a token (token_required)";
+
 export function unreachableMessage(error) {
   const cause =
     error?.cause?.code ||
@@ -295,6 +310,12 @@ async function request(url, token, init = {}) {
 // GETs a file's bytes. 404 means the token expired, is for another file, or access was removed.
 async function fetchFile(url, token) {
   const response = await request(url, token);
+  if (response.status === 429) throw new RateLimited(response);
+  if (response.status === 401) {
+    throw new Error(
+      `${TOKEN_REQUIRED}. Save the check-out tool's whole JSON result, unchanged, and pull again`,
+    );
+  }
   if (response.status === 404) {
     throw new Error(
       "the link has expired or access to it was removed; check out again",
@@ -428,6 +449,7 @@ export async function pull(dir, options = {}) {
   const knownFiles = previous?.files || {};
 
   const report = { downloaded: [], unchanged: [], kept: [], failed: [] };
+  let rateLimited = null;
   for (const entry of manifestEntries(manifest)) {
     const rel = entry.path || options.path || "document.md";
     let target;
@@ -478,6 +500,10 @@ export async function pull(dir, options = {}) {
         bytes = await download(entry, rel);
       } catch (error) {
         if (error instanceof Unreachable) throw error;
+        if (error instanceof RateLimited) {
+          rateLimited = error; // every later request would answer 429 too
+          break;
+        }
         report.failed.push(`${rel}: ${error.message}`);
         continue;
       }
@@ -532,13 +558,16 @@ export async function pull(dir, options = {}) {
     { create: true },
   );
   // Its links live in state.json now. After a failed download it stays, so pulling again retries.
-  const incomplete = report.failed.length > 0;
+  const incomplete = report.failed.length > 0 || rateLimited;
   if (!incomplete) fs.rmSync(manifestFile, { force: true });
 
   const lines = [
     `Pulled ${report.downloaded.length + report.unchanged.length} files (${report.downloaded.length} downloaded, ${report.unchanged.length} already current).`,
     ...report.kept,
     ...report.failed.map((line) => `Couldn't download ${line}`),
+    ...(rateLimited
+      ? [`The pull stopped: ${rateLimited.message.replace("try again", "pull again")}`]
+      : []),
     ...(incomplete
       ? [`The check-out result is kept in ${manifestFile}: pull again to retry.`]
       : []),
@@ -787,6 +816,21 @@ async function uploadUnderLock(dir, rel, options) {
     }
     // An expired token, one for another file, or a base rewritten since it was minted.
     if (response.status === 410) return expired(dir, rel, file);
+    if (response.status === 429)
+      return refused(
+        dir,
+        rel,
+        "rate_limited",
+        `${new RateLimited(response).message} ${rel} is kept and will be checked in on the next turn.`,
+      );
+    if (response.status === 401)
+      return refused(
+        dir,
+        rel,
+        "token_required",
+        `${TOKEN_REQUIRED}: the folder holds no upload token for ${rel}, a fault in the saved check-out result, not in the file. ` +
+          `${rel} is kept. Tell the person the check-in failed; the next check-out's whole JSON result, saved unchanged, carries the token.`,
+      );
 
     const { code, message } = errorOf(body);
     // Another writer committed while this upload was applied: the same upload splices
@@ -811,6 +855,19 @@ async function uploadUnderLock(dir, rel, options) {
       error_code: code,
     };
   }
+}
+
+// A check-in that GrowthX didn't take, for a reason other than the file's text: the file stays
+// pending and the next check-in sends it again.
+async function refused(dir, rel, outcome, reason) {
+  await updateState(dir, (s) => {
+    s.last_check_in = { path: rel, at: new Date().toISOString(), outcome };
+  });
+  return {
+    code: EXIT.ERROR,
+    message: `${rel} wasn't checked in: ${reason}`,
+    error_code: outcome,
+  };
 }
 
 // A merged answer's link: merged_url and merged_token, or for a page brief article_url and
