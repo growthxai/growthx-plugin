@@ -100,6 +100,8 @@ skills/page-creation-write-article/scripts/
   lib/growthx-transfer.mjs
 ```
 
+The scripts send a file token only to `https://os.growthx.ai`. Against a GrowthX running on your machine, set `GROWTHX_LOCAL=1` to allow `http://localhost` links.
+
 What the scripts keep in the folder:
 
 - `.growthx/state.json`: the record, the check-out tool, and per file its hash, size, the hash the manifest listed, its link and token, and for editable files the `base_version`, the upload link and token and the hash GrowthX last accepted. The upload link, its token and `base_version` are saved together after each check-in.

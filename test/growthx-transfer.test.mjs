@@ -18,6 +18,9 @@ import {
   sha256,
 } from "../skills/page-creation-write-article/scripts/lib/growthx-transfer.mjs";
 
+// The stub GrowthX listens on this machine, which the scripts reach only with this opt-in.
+process.env.GROWTHX_LOCAL = "1";
+
 // --- stub server ---------------------------------------------------------------------------
 //
 // GrowthX's file links: one URL, /mcp/file, for every file. A GET downloads with the file's
@@ -1291,6 +1294,41 @@ test("a token is never sent to a link that isn't GrowthX's", async () => {
 
   await assert.rejects(checkIn(dir, { paths: ["article.md"] }), /is not a GrowthX link, so its token was not sent/);
   assert.equal(uploads.length, 0);
+});
+
+test("a link on this machine gets no token without the local opt-in", async () => {
+  await checkedOut();
+  writeArticle(`${ARTICLE_V0}\nA1\n`);
+  delete process.env.GROWTHX_LOCAL;
+  try {
+    await assert.rejects(checkIn(dir, { paths: ["article.md"] }), /is not a GrowthX link, so its token was not sent/);
+  } finally {
+    process.env.GROWTHX_LOCAL = "1";
+  }
+  assert.equal(uploads.length, 0);
+});
+
+test("replaying an older result never marks a local revert as checked in", async () => {
+  checkOut();
+  const older = fs.readFileSync(path.join(dir, ".growthx/checkout.json"));
+  assert.equal((await pull(dir, { tool: "check_out_page_brief" })).code, EXIT.OK);
+  onUpload = () => applied(2);
+  writeArticle(`${ARTICLE_V0}\nB\n`);
+  assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.OK);
+  const afterCheckIn = readState(dir).files["article.md"];
+
+  writeArticle(ARTICLE_V0);
+  fs.writeFileSync(path.join(dir, ".growthx/checkout.json"), older);
+  await pull(dir, { tool: "check_out_page_brief" });
+
+  const file = readState(dir).files["article.md"];
+  assert.equal(file.base_version, afterCheckIn.base_version);
+  assert.equal(file.checked_in_sha256, afterCheckIn.checked_in_sha256);
+  assert.equal(file.upload_token, afterCheckIn.upload_token);
+  assert.equal(article(), ARTICLE_V0);
+
+  await checkIn(dir, { paths: ["article.md"] });
+  assert.equal(uploads.at(-1).body, ARTICLE_V0);
 });
 
 // --- the hook ------------------------------------------------------------------------------

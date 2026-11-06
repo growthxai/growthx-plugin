@@ -316,14 +316,17 @@ export function unreachableMessage(error) {
 }
 
 // The token goes only in the Authorization header: GrowthX never reads one from the URL. A link is
-// read from a file on disk, so a token is sent only to GrowthX over HTTPS, or to this machine for a
-// local GrowthX.
+// read from a file on disk, so a token is sent only to GrowthX over HTTPS, or, with GROWTHX_LOCAL=1,
+// to a GrowthX running on this machine.
 async function request(url, token, init = {}) {
   const headers = { ...init.headers };
   if (token) {
     const { protocol, hostname } = new URL(url);
     const growthx = protocol === "https:" && hostname === HOST;
-    const local = protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(hostname);
+    const local =
+      process.env.GROWTHX_LOCAL === "1" &&
+      protocol === "http:" &&
+      ["127.0.0.1", "localhost", "[::1]"].includes(hostname);
     if (!growthx && !local) throw new Error(`${url} is not a GrowthX link, so its token was not sent.`);
     headers.Authorization = `Bearer ${token}`;
   }
@@ -526,6 +529,19 @@ export async function pull(dir, options = {}) {
     const olderResult =
       known?.pulled_base_version == null ||
       String(entry.base_version) === String(known.pulled_base_version);
+    // A check-in moved the base since that result was minted: its record is newer than anything
+    // the result holds, so the file keeps it, and an edit since stays an edit to check in.
+    if (
+      local &&
+      isEditable(entry) &&
+      known &&
+      String(known.base_version) !== String(entry.base_version) &&
+      (olderResult || known.checkout_sha256 === checkoutSha)
+    ) {
+      if (localSha === known.sha256) report.unchanged.push(rel);
+      else keep();
+      continue;
+    }
     if (
       local &&
       known?.manifest_sha256 === entry.sha256 &&
@@ -1045,11 +1061,15 @@ async function finishMerge(dir, rel, pending) {
   const merged = await fetchFile(pending.merged_url, pending.merged_token);
   const mergedSha = sha256(merged);
   const target = insideFolder(dir, rel);
+  // The merged copy is on disk before the file is compared, so the compare and the replace sit
+  // back to back: an editor saves without a lock, and a save landing earlier keeps the copy held.
+  writeFileAtomic(paths.merged(rel), merged);
   const current = readBytes(target);
-  const unchanged = current && sha256(current) === pending.sent_sha256;
-
-  if (unchanged) writeFileAtomic(target, merged);
-  else writeFileAtomic(paths.merged(rel), merged);
+  const unchanged = Boolean(current) && sha256(current) === pending.sent_sha256;
+  if (unchanged) {
+    writeFileAtomic(target, merged);
+    fs.rmSync(paths.merged(rel), { force: true });
+  }
 
   await updateState(dir, (s) => {
     const file = s.files[rel];
