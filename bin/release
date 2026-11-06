@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cuts a plugin release: builds dist/growthx-openai.zip with every check fatal, tags v<version>
-# from .claude-plugin/plugin.json and publishes a GitHub release with the ZIP attached.
+# from plugin/.claude-plugin/plugin.json and publishes a GitHub release with the ZIP attached.
 # Claude Code only offers an installed plugin an update when `version` changes, so every
 # release bumps it first.
 #
@@ -19,8 +19,8 @@ done
 
 fail() { echo "bin/release: $*" >&2; exit 1; }
 
-version=$(node -e 'process.stdout.write(require("./.claude-plugin/plugin.json").version || "")')
-[ -n "$version" ] || fail "no version in .claude-plugin/plugin.json"
+version=$(node -e 'process.stdout.write(require("./plugin/.claude-plugin/plugin.json").version || "")')
+[ -n "$version" ] || fail "no version in plugin/.claude-plugin/plugin.json"
 tag="v$version"
 
 branch=$(git rev-parse --abbrev-ref HEAD)
@@ -32,7 +32,7 @@ if [ "$dry_run" = false ]; then
   command -v gh >/dev/null || fail "the gh CLI is needed to publish the release"
 fi
 if git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null; then
-  fail "$tag already exists; bump version in .claude-plugin/plugin.json"
+  fail "$tag already exists; bump version in plugin/.claude-plugin/plugin.json"
 fi
 
 node script/package.mjs --release

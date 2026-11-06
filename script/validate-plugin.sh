@@ -12,6 +12,7 @@ fi
 repo=$PWD
 
 claude plugin validate "$repo" --strict
+claude plugin validate "$repo/plugin" --strict
 
 scratch=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/claude-validate.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT

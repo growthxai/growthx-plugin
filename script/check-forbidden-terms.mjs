@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const TARGETS = ["skills", "README.md", "openai.json", ".claude-plugin"];
+const TARGETS = ["plugin", "README.md"];
 const TEXT = /\.(md|mjs|js|json|txt|ya?ml|sh)$/;
 
 function loadRules(file) {

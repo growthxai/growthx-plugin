@@ -1,6 +1,6 @@
 # growthx-plugin
 
-The GrowthX plugin for Claude, ChatGPT and Codex. The repo root is the Claude plugin (`.claude-plugin/`, `.mcp.json`, `hooks/`, `skills/`); `bin/package` derives the OpenAI package for ChatGPT and Codex from it into `dist/`. The README covers install, the build and the skills table.
+The GrowthX plugin for Claude, ChatGPT and Codex. `plugin/` is the Claude plugin (`.claude-plugin/plugin.json`, `.mcp.json`, `hooks/`, `skills/`, `assets/`, `openai.json`, `LICENSE`), and the root `.claude-plugin/marketplace.json` points at it; `bin/package` derives the OpenAI package for ChatGPT and Codex from it into `dist/`. Everything outside `plugin/` (`bin/`, `script/`, `test/`, CI, these rules) is for working on the plugin and never ships: claude.ai refuses a plugin with a top-level `bin/`. The README covers install, the build and the skills table.
 
 ## Skills
 
@@ -33,7 +33,7 @@ Limits: `skills/lean-docs/BUDGETS.md` in the dev-skills repo (the `gx` plugin). 
 
 ## Version
 
-Every change to a shipped path bumps `version` in `.claude-plugin/plugin.json`. Claude Code offers an installed plugin an update only when that version changes, so an unbumped change reaches nobody. Shipped paths: `skills/`, `hooks/`, `assets/`, `.claude-plugin/`, `.mcp.json`, `openai.json`, `README.md`, `LICENSE` (the check-in scripts ship inside `skills/`). CI fails a PR that changes one without the bump.
+Every change under `plugin/`, or to the root `.claude-plugin/marketplace.json`, bumps `version` in `plugin/.claude-plugin/plugin.json`. Claude Code offers an installed plugin an update only when that version changes, so an unbumped change reaches nobody. CI fails a PR that changes one without the bump.
 
 `script/` holds the build and the CI checks; none of it ships to people's installs, so changing it alone needs no version bump.
 

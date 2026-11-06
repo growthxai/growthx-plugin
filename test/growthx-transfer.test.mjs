@@ -16,7 +16,7 @@ import {
   readState,
   runHook as runHookRaw,
   sha256,
-} from "../skills/page-creation-write-article/scripts/lib/growthx-transfer.mjs";
+} from "../plugin/skills/page-creation-write-article/scripts/lib/growthx-transfer.mjs";
 
 // The stub GrowthX listens on this machine, which the scripts reach only with this opt-in.
 process.env.GROWTHX_LOCAL = "1";

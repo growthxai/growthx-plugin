@@ -4,7 +4,7 @@
 
 ## Version
 
-Bumped `version` in `.claude-plugin/plugin.json`: yes / no (no shipped path changed)
+Bumped `version` in `plugin/.claude-plugin/plugin.json`: yes / no (nothing under `plugin/` changed)
 
 ## How it was tested
 
