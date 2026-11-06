@@ -48,9 +48,12 @@ Members install it from Plugins and sign in to GrowthX. ChatGPT marks the plugin
 ## Build for the OpenAI directory
 
 ```
-bin/package   # builds dist/ and warns on what a release would refuse
-bin/release   # the submission build: any warning fails it
+bin/package            # builds dist/ and warns on what a release would refuse
+bin/release --dry-run  # the release build and every check, with no tag or release
+bin/release            # tags v<version> and publishes a GitHub release with the ZIP
 ```
+
+A release comes from a clean `main` at `origin/main` and needs a version that has no tag yet: bump `version` in `.claude-plugin/plugin.json` first. Claude Code offers an installed plugin an update only when that version changes. The GitHub release holds the ZIP submitted to OpenAI (`growthx-openai-<version>.zip`), so each submission traces to its commit. Claude org sync and ChatGPT workspace import read the branch, not releases.
 
 Output: `dist/openai/growthx/` in the portable Agent Plugins layout (root `plugin.json` and `mcp.json`, `skills/`, `assets/`) and `dist/growthx-openai.zip` for the submission portal. The package leaves out `hooks/` (the OpenAI directory refuses plugins with lifecycle hooks) and the Claude manifests. It needs the `zip` command; `bin/package --no-zip` skips the ZIP.
 
