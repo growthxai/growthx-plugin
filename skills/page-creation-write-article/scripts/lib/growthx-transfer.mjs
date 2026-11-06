@@ -432,6 +432,13 @@ export async function pull(dir, options = {}) {
       continue;
     }
 
+    // Pulled from this same result before and unchanged here since (a retry after a partial
+    // pull): the result has nothing newer, and a check-in since then must not be undone.
+    if (local && known?.manifest_sha256 === entry.sha256 && localSha === known.sha256) {
+      report.unchanged.push(rel);
+      continue;
+    }
+
     let bytes = local;
     if (!local || localSha !== entry.sha256) {
       try {
@@ -488,12 +495,16 @@ export async function pull(dir, options = {}) {
     },
     { create: true },
   );
-  fs.rmSync(manifestFile, { force: true }); // its links live in state.json now
+  // Its links live in state.json now. After a failed download it stays, so pulling again retries.
+  if (!report.failed.length) fs.rmSync(manifestFile, { force: true });
 
   const lines = [
     `Pulled ${report.downloaded.length + report.unchanged.length} files (${report.downloaded.length} downloaded, ${report.unchanged.length} already current).`,
     ...report.kept,
     ...report.failed.map((line) => `Couldn't download ${line}`),
+    ...(report.failed.length
+      ? [`The check-out result is kept in ${manifestFile}: pull again to retry.`]
+      : []),
   ];
   return {
     code: report.failed.length ? EXIT.ERROR : EXIT.OK,

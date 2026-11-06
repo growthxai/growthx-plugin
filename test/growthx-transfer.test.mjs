@@ -307,6 +307,35 @@ test("a check-in that lands during the second of two held downloads keeps its ne
   assert.equal(uploads.length, 1);
 });
 
+test("a partial pull keeps the check-out result, and pulling again finishes it without undoing a check-in", async () => {
+  checkOut({ brief: "# Brief\n" });
+  const brief = files["brief.md"];
+  delete files["brief.md"]; // its download fails this time
+  const partial = await pull(dir, { tool: "check_out_page_brief" });
+  assert.equal(partial.code, EXIT.ERROR);
+  assert.match(partial.message, /Couldn't download brief\.md/);
+  assert.match(partial.message, /pull again to retry/i);
+  assert.ok(fs.existsSync(path.join(dir, ".growthx/checkout.json")));
+  assert.equal(article(), ARTICLE_V0);
+
+  // A check-in between the two pulls moves article.md past the saved result.
+  const edited = `${ARTICLE_V0}\nA local edit.\n`;
+  writeArticle(edited);
+  onUpload = () => applied(2);
+  assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.OK);
+
+  files["brief.md"] = brief;
+  const retried = await pull(dir, { tool: "check_out_page_brief" });
+  assert.equal(retried.code, EXIT.OK, retried.message);
+  assert.equal(fs.readFileSync(path.join(dir, "brief.md"), "utf8"), brief);
+  assert.ok(!fs.existsSync(path.join(dir, ".growthx/checkout.json")));
+  assert.equal(article(), edited);
+  const file = readState(dir).files["article.md"];
+  assert.equal(file.base_version, "v1");
+  assert.equal(file.upload_url, `${base}/upload/2`);
+  assert.equal(downloads.filter((name) => name === "article.md").length, 1);
+});
+
 // --- check-in ------------------------------------------------------------------------------
 
 test("a check-in saves the next upload link and base together; an unchanged file sends nothing", async () => {
