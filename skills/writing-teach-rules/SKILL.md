@@ -16,15 +16,15 @@ You made 6 corrections in this session. These look like they should hold beyond 
  1. Lead with the customer's mistake, not our product.
  2. "Pilot" not "trial" for paid evaluations.
  3. No rhetorical questions in intros.
-The other 3 were specific to this piece. Teach these 3 to your workspace's Learned Rules?
+The other 3 were specific to this piece. Preview what these 3 would teach your workspace's Learned Rules?
 ```
 
-The person may drop some ("Yes, skip 3").
+The person may drop some ("Yes, skip 3"). That answer prepares the preview; it applies nothing.
 
 ## Send them
 
-1. Call `submit_writing_corrections` with the workspace and one entry per correction the person kept: what the person wrote (`user_text`), what it replaced (`model_text`), and the rule it suggests (`proposed_rule`); add `genre` when the correction holds only for one kind of piece. It answers a preview.
-2. With the person's yes already given for exactly these corrections, call it again with `confirm: true`. Keep the `event_key` it returns.
+1. Call `submit_writing_corrections` with the workspace and one entry per correction the person kept: what the person wrote (`user_text`), what it replaced (`model_text`), and the rule it suggests (`proposed_rule`); add `genre` when the correction holds only for one kind of piece. It answers a preview: show it to the person as it came back and ask whether to teach it.
+2. Only after the person says yes to that preview, in this conversation, call it again with the same corrections and `confirm: true`. Keep the `event_key` it returns. A no, or a change to the list, applies nothing; a changed list previews again.
 3. Rules appear within minutes. Call `list_writing_rule_changes` with `event_key` and read `teaching.state`:
    - `pending`, `dispatching`, `dispatched`: the rules aren't written yet. Say so and check once more a little later.
    - `applied`: report the changes the answer returned, each by its rule ("1 became a new rule ("Say pilot, not trial")"). Don't count corrections against changes: one correction can touch several rules or none. Say a correction is waiting for agreement only when the answer records that; otherwise say the rest changed no rule this time.
