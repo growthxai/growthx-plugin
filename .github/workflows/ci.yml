@@ -15,7 +15,7 @@ jobs:
           node-version: 24
       - run: bin/test
 
-  # The runtime's frontmatter reader is lenient, and so is scripts/package.mjs. A marketplace,
+  # The runtime's frontmatter reader is lenient, and so is script/package.mjs. A marketplace,
   # Codex or ChatGPT may use a real YAML parser, so a skill can load in Claude Code and be
   # unreadable everywhere else.
   skills:
@@ -87,7 +87,7 @@ jobs:
             exit 0
           fi
           changed=$(git diff --name-only "$base"...HEAD -- \
-            skills/ hooks/ assets/ .claude-plugin/ .mcp.json openai.json scripts/ README.md LICENSE)
+            skills/ hooks/ assets/ .claude-plugin/ .mcp.json openai.json README.md LICENSE)
           if [ -n "$changed" ]; then
             echo "Shipped files changed while the plugin version stayed at $head_ver:"
             echo "$changed"

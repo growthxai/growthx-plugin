@@ -2,4 +2,4 @@
 # Builds the OpenAI/Codex package into dist/ and warns on what a release would refuse.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-exec node scripts/package.mjs "$@"
+exec node script/package.mjs "$@"

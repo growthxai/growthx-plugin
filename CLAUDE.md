@@ -35,7 +35,7 @@ Limits: `skills/lean-docs/BUDGETS.md` in the dev-skills repo (the `gx` plugin). 
 
 Every change to a shipped path bumps `version` in `.claude-plugin/plugin.json`. Claude Code offers an installed plugin an update only when that version changes, so an unbumped change reaches nobody. Shipped paths: `skills/`, `hooks/`, `assets/`, `.claude-plugin/`, `.mcp.json`, `openai.json`, `scripts/`, `README.md`, `LICENSE`. CI fails a PR that changes one without the bump.
 
-`script/` (CI checks) and `scripts/` (the package build) are different folders; only `scripts/` ships.
+`script/` holds the build and the CI checks; none of it ships to people's installs, so changing it alone needs no version bump.
 
 ## Commands
 

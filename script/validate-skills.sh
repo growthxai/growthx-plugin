@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every SKILL.md frontmatter, judged by a real YAML parser rather than by whether Claude Code
-# happened to load it. The runtime's reader is lenient, and so is scripts/package.mjs; a
+# happened to load it. The runtime's reader is lenient, and so is script/package.mjs; a
 # marketplace, Codex or ChatGPT may not be. Caps are skills/lean-docs/BUDGETS.md in dev-skills.
 set -uo pipefail
 cd "$(dirname "$0")/.."

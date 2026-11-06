@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { build, pngSize } from "../scripts/package.mjs";
+import { build, pngSize } from "../script/package.mjs";
 
 // A PNG header is enough: the build reads the size from IHDR and never decodes the image.
 function png(width, height) {

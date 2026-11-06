@@ -35,7 +35,7 @@ if git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null; then
   fail "$tag already exists; bump version in .claude-plugin/plugin.json"
 fi
 
-node scripts/package.mjs --release
+node script/package.mjs --release
 zip_path="dist/growthx-openai.zip"
 [ -f "$zip_path" ] || fail "the build made no $zip_path"
 
