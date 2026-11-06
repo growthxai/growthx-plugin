@@ -1,5 +1,9 @@
 // Moves a checked-out GrowthX folder between GrowthX and the local disk: downloads the files a
-// check-out lists, and checks editable files back in through their signed upload links.
+// check-out lists, and checks editable files back in through their upload links.
+//
+// Every file has one URL; a download or an upload sends the file's token for it as
+// `Authorization: Bearer`. Tokens are secrets: they live in .growthx/state.json beside their URL,
+// travel only in that header, and never reach a message, a recovery command or renew.json.
 //
 // The script holds no MCP credentials. MCP stays the only way in: the skill calls the check-out
 // tool, saves its JSON result to .growthx/checkout.json, and runs `growthx-pull`. When an upload
@@ -273,15 +277,31 @@ export function unreachableMessage(error) {
   );
 }
 
-async function request(url, init = {}) {
+// The token goes only in the Authorization header: GrowthX never reads one from the URL.
+async function request(url, token, init = {}) {
+  const headers = { ...init.headers };
+  if (token) headers.Authorization = `Bearer ${token}`;
   try {
     return await fetch(url, {
       ...init,
+      headers,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (error) {
     throw new Unreachable(unreachableMessage(error));
   }
+}
+
+// GETs a file's bytes. 404 means the token expired, is for another file, or access was removed.
+async function fetchFile(url, token) {
+  const response = await request(url, token);
+  if (response.status === 404) {
+    throw new Error(
+      "the link has expired or access to it was removed; check out again",
+    );
+  }
+  if (!response.ok) throw new Error(`GrowthX answered ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
 }
 
 async function readBody(response) {
@@ -327,7 +347,11 @@ function manifestEntries(manifest) {
   if (Array.isArray(manifest.files)) {
     return manifest.files.map((entry) =>
       entry.path === "article.md" && !entry.upload_url && manifest.upload_url
-        ? { ...entry, upload_url: manifest.upload_url }
+        ? {
+            ...entry,
+            upload_url: manifest.upload_url,
+            upload_token: manifest.upload_token,
+          }
         : entry,
     );
   }
@@ -351,8 +375,9 @@ function recordIdOf(manifest) {
 const isEditable = (entry) => Boolean(entry.upload_url || entry.base_version);
 
 // Which tool renews an editable file's link: a Context folder's files renew one document at a time.
+// A brief's article.md carries its document_id too, but renews through the brief.
 function renewalFor(entry, state) {
-  if (entry.document_id && state.tool !== "check_out_document") {
+  if (entry.document_id && state.tool === "check_out_context") {
     return {
       tool: "check_out_document",
       record_type: "Editor::Document",
@@ -464,6 +489,7 @@ export async function pull(dir, options = {}) {
       manifest_sha256: entry.sha256,
       checkout_sha256: checkoutSha,
       url: entry.url,
+      token: entry.token,
       pulled_at: new Date().toISOString(),
     };
     if (isEditable(entry)) {
@@ -472,6 +498,7 @@ export async function pull(dir, options = {}) {
         content_hash: entry.content_hash,
         base_version: entry.base_version,
         upload_url: entry.upload_url || null,
+        upload_token: entry.upload_token || null,
         checked_in_sha256: record.sha256,
         renewal: renewalFor(entry, header),
       });
@@ -505,18 +532,19 @@ export async function pull(dir, options = {}) {
     { create: true },
   );
   // Its links live in state.json now. After a failed download it stays, so pulling again retries.
-  if (!report.failed.length) fs.rmSync(manifestFile, { force: true });
+  const incomplete = report.failed.length > 0;
+  if (!incomplete) fs.rmSync(manifestFile, { force: true });
 
   const lines = [
     `Pulled ${report.downloaded.length + report.unchanged.length} files (${report.downloaded.length} downloaded, ${report.unchanged.length} already current).`,
     ...report.kept,
     ...report.failed.map((line) => `Couldn't download ${line}`),
-    ...(report.failed.length
+    ...(incomplete
       ? [`The check-out result is kept in ${manifestFile}: pull again to retry.`]
       : []),
   ];
   return {
-    code: report.failed.length ? EXIT.ERROR : EXIT.OK,
+    code: incomplete ? EXIT.ERROR : EXIT.OK,
     message: lines.join("\n"),
     report,
   };
@@ -564,14 +592,7 @@ async function settle(dir, rel, { target, localSha, known, bytes, record, header
 async function download(entry, rel) {
   let last;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const response = await request(entry.url);
-    if (response.status === 404) {
-      throw new Error(
-        "the link has expired or access to it was removed; check out again",
-      );
-    }
-    if (!response.ok) throw new Error(`GrowthX answered ${response.status}`);
-    const bytes = Buffer.from(await response.arrayBuffer());
+    const bytes = await fetchFile(entry.url, entry.token);
     // An editable file downloads from its frozen base, so it must match its hash exactly.
     // Other files render live, so they may differ, and state.json records what arrived.
     if (!isEditable(entry) || sha256(bytes) === entry.sha256) return bytes;
@@ -603,7 +624,7 @@ async function renewLinks(dir, manifest, manifestFile) {
     if (!renewal && entries.length === 1 && pending.length === 1) renewal = pending[0];
     entry = renewal && entries[0];
   }
-  if (!entry?.upload_url) {
+  if (!entry?.upload_url || !entry.upload_token) {
     throw new Error(
       `The renewal result has no upload link for ${renewal?.path || pending.map((r) => r.path).join(", ")}.`,
     );
@@ -621,7 +642,9 @@ async function renewLinks(dir, manifest, manifestFile) {
     const file = state.files[renewal.path];
     Object.assign(file, {
       upload_url: entry.upload_url,
+      upload_token: entry.upload_token,
       url: entry.url || file.url,
+      token: entry.token || file.token,
       renewed: true, // one try: if this link expires too, the check-in exits RENEWAL_FAILED
     });
   });
@@ -745,7 +768,7 @@ async function uploadUnderLock(dir, rel, options) {
   for (let attempt = 1; ; attempt += 1) {
     let response;
     try {
-      response = await request(url, {
+      response = await request(url, file.upload_token, {
         method: "PUT",
         headers: { "Content-Type": "text/markdown; charset=utf-8" },
         body: bytes,
@@ -762,6 +785,7 @@ async function uploadUnderLock(dir, rel, options) {
       if (missing.length) return malformed(dir, rel, missing);
       return applied(dir, rel, bytes, sent, body.json);
     }
+    // An expired token, one for another file, or a base rewritten since it was minted.
     if (response.status === 410) return expired(dir, rel, file);
 
     const { code, message } = errorOf(body);
@@ -789,17 +813,30 @@ async function uploadUnderLock(dir, rel, options) {
   }
 }
 
-// What an applied answer must carry for the next upload to have a link and a base.
+// A merged answer's link: merged_url and merged_token, or for a page brief article_url and
+// article_token (the same pair).
+function mergedLinkOf(json) {
+  if (json.merged_url) return { url: json.merged_url, token: json.merged_token };
+  if (json.article_url) return { url: json.article_url, token: json.article_token };
+  return null;
+}
+
+// What an applied answer must carry for the next upload to have a link, a token and a base.
 function missingFromAnswer(json) {
   if (!json || typeof json !== "object" || Array.isArray(json))
     return ["a JSON object"];
   const missing = [];
   if (typeof json.upload_url !== "string" || !json.upload_url)
     missing.push("upload_url");
+  if (typeof json.upload_token !== "string" || !json.upload_token)
+    missing.push("upload_token");
   if (json.base_version == null || json.base_version === "")
     missing.push("base_version");
-  if (json.merged && !(json.merged_url || json.article_url))
-    missing.push("merged_url");
+  if (json.merged) {
+    const link = mergedLinkOf(json);
+    if (!link) missing.push("merged_url");
+    else if (!link.token) missing.push("merged_token");
+  }
   return missing;
 }
 
@@ -837,11 +874,22 @@ async function previewed(dir, rel, sent, json) {
 
 async function applied(dir, rel, bytes, sent, json) {
   const text = responseText(json) || "Checked in.";
-  const next = { upload_url: json.upload_url, base_version: json.base_version };
-  const mergedUrl = json.merged ? json.merged_url || json.article_url : null;
+  const next = {
+    upload_url: json.upload_url,
+    upload_token: json.upload_token,
+    base_version: json.base_version,
+    content_hash: json.content_hash ?? null,
+  };
+  const merged = json.merged ? mergedLinkOf(json) : null;
 
-  if (json.merged && mergedUrl) {
-    const pending = { merged_url: mergedUrl, ...next, sent_sha256: sent, text };
+  if (merged) {
+    const pending = {
+      merged_url: merged.url,
+      merged_token: merged.token,
+      ...next,
+      sent_sha256: sent,
+      text,
+    };
     try {
       return await finishMerge(dir, rel, pending);
     } catch (error) {
@@ -887,9 +935,7 @@ async function applied(dir, rel, bytes, sent, json) {
 // Either way the new link and base are saved together, after the merged text is on disk.
 async function finishMerge(dir, rel, pending) {
   const paths = metaPaths(dir);
-  const response = await request(pending.merged_url);
-  if (!response.ok) throw new Error(`GrowthX answered ${response.status}`);
-  const merged = Buffer.from(await response.arrayBuffer());
+  const merged = await fetchFile(pending.merged_url, pending.merged_token);
   const mergedSha = sha256(merged);
   const target = insideFolder(dir, rel);
   const current = readBytes(target);
@@ -902,7 +948,9 @@ async function finishMerge(dir, rel, pending) {
     const file = s.files[rel];
     Object.assign(file, {
       upload_url: pending.upload_url,
+      upload_token: pending.upload_token,
       base_version: pending.base_version,
+      content_hash: pending.content_hash,
       checked_in_sha256: mergedSha,
       renewed: false,
     });

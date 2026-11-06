@@ -19,14 +19,39 @@ import {
 } from "../skills/page-creation-write-article/scripts/lib/growthx-transfer.mjs";
 
 // --- stub server ---------------------------------------------------------------------------
+//
+// GrowthX's file links: one URL, /mcp/file, for every file. A GET downloads with the file's
+// download token, a PUT uploads with its upload token, each as `Authorization: Bearer`. A token
+// in the URL is never read. Tokens are minted here; `uploads[].path` is the upload the token
+// stands for (e.g. "/upload/1"), plus the query, so tests read which upload a check-in used.
 
 let server;
 let base;
-let files; // GET /files/<name> → body
+let fileUrl; // the one file URL
+let files; // name → body a download token serves
+let tokens; // token → { kind: "download", name } | { kind: "upload", id }
 let uploads; // every PUT received: { path, body }
-let onUpload; // (req, body) → { status, json } | Promise
+let onUpload; // (url of the upload id, body) → { status, json } | Promise
 let gates; // name → Promise: a GET of that file answers only once it resolves
 let downloads; // every file name a GET asked for
+let requests; // every request URL
+let rateLimited; // when true, every request answers 429
+
+let minted = 0;
+const mint = (grant) => {
+  const token = `tok_${(minted += 1)}_${Math.random().toString(36).slice(2)}`;
+  tokens[token] = grant;
+  return token;
+};
+const downloadToken = (name) => mint({ kind: "download", name });
+const uploadToken = (id) => mint({ kind: "upload", id });
+// Which upload a saved upload token stands for.
+const uploadIdOf = (token) => tokens[token]?.id;
+
+const sendError = (res, status, code, headers = {}) =>
+  res
+    .writeHead(status, { "Content-Type": "application/json", ...headers })
+    .end(JSON.stringify({ error: { code, message: `${code}.` } }));
 
 before(async () => {
   server = http.createServer(async (req, res) => {
@@ -34,18 +59,31 @@ before(async () => {
     for await (const chunk of req) chunks.push(chunk);
     const body = Buffer.concat(chunks).toString("utf8");
     const url = new URL(req.url, base);
-    if (req.method === "GET" && url.pathname.startsWith("/files/")) {
-      const name = url.pathname.slice("/files/".length);
-      downloads.push(name);
-      if (gates[name]) await gates[name];
-      if (!(name in files)) return res.writeHead(404).end();
+    requests.push(req.url);
+    if (url.pathname !== "/mcp/file") return res.writeHead(404).end();
+    if (rateLimited)
+      return sendError(res, 429, "rate_limited", { "Retry-After": "60" });
+    const bearer = /^Bearer (.+)$/.exec(req.headers.authorization || "");
+    if (!bearer) return sendError(res, 401, "token_required");
+    const grant = tokens[bearer[1]];
+
+    if (req.method === "GET") {
+      if (grant?.kind !== "download") return res.writeHead(404).end();
+      downloads.push(grant.name);
+      if (gates[grant.name]) await gates[grant.name];
+      if (!(grant.name in files)) return res.writeHead(404).end();
       return res
         .writeHead(200, { "Content-Type": "text/markdown" })
-        .end(files[name]);
+        .end(files[grant.name]);
     }
-    if (req.method === "PUT" && url.pathname.startsWith("/upload/")) {
-      uploads.push({ path: url.pathname + url.search, body });
-      const { status, json } = await onUpload(url, body);
+    if (req.method === "PUT") {
+      if (grant?.kind !== "upload") return sendError(res, 410, "link_expired");
+      assert.match(req.headers["content-type"], /^text\/markdown/);
+      uploads.push({ path: grant.id + url.search, body });
+      const { status, json } = await onUpload(
+        new URL(grant.id + url.search, base),
+        body,
+      );
       return res
         .writeHead(status, { "Content-Type": "application/json" })
         .end(JSON.stringify(json));
@@ -54,6 +92,7 @@ before(async () => {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${server.address().port}`;
+  fileUrl = `${base}/mcp/file`;
 });
 
 after(() => server.close());
@@ -62,11 +101,15 @@ let dir;
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-folder-"));
   files = {};
+  tokens = {};
   uploads = [];
   gates = {};
   downloads = [];
+  requests = [];
+  rateLimited = false;
   onUpload = () => ({ status: 500, json: {} });
 });
+
 
 // --- helpers -------------------------------------------------------------------------------
 
@@ -84,20 +127,27 @@ function checkOut({
   files["context/company-overview.md"] = "Acme checks things.\n";
   const entry = (name, extra = {}) => ({
     path: name,
-    url: `${base}/files/${name}`,
+    url: fileUrl,
+    token: downloadToken(name),
     sha256: sha256(files[name]),
     bytes: Buffer.byteLength(files[name]),
     ...extra,
   });
+  const upload = { upload_url: fileUrl, upload_token: uploadToken(uploadPath) };
   const manifest = {
     page_brief_id: "brief-1",
     app_url: "https://os.growthx.ai/acme/briefs/brief-1",
     files: [
-      entry("article.md", { base_version: baseVersion, content_hash: "h0" }),
+      entry("article.md", {
+        ...upload,
+        base_version: baseVersion,
+        content_hash: "h0",
+        document_id: "doc-1",
+      }),
       entry("brief.md"),
       entry("context/company-overview.md"),
     ],
-    upload_url: `${base}${uploadPath}`,
+    ...upload,
   };
   fs.mkdirSync(path.join(dir, ".growthx"), { recursive: true });
   fs.writeFileSync(
@@ -113,9 +163,11 @@ const writeArticle = (text) =>
 const applied = (n, extra = {}) => ({
   status: 200,
   json: {
-    text: `Checked in: 1 section changed ("Why pilots stall").\nNext upload link: ${base}/upload/${n}`,
-    upload_url: `${base}/upload/${n}`,
+    text: `Checked in: 1 section changed ("Why pilots stall").\nNext upload link: ${fileUrl}`,
+    upload_url: fileUrl,
+    upload_token: uploadToken(`/upload/${n}`),
     base_version: `v${n - 1}`,
+    content_hash: `h${n - 1}`,
     ...extra,
   },
 });
@@ -152,10 +204,24 @@ test("pull downloads every file and records each file's hash, base and upload li
   assert.equal(state.record_type, "PageBrief");
   assert.equal(state.record_id, "brief-1");
   assert.equal(state.files["article.md"].base_version, "v0");
-  assert.equal(state.files["article.md"].upload_url, `${base}/upload/1`);
+  assert.equal(uploadIdOf(state.files["article.md"].upload_token), "/upload/1");
   assert.equal(state.files["article.md"].checked_in_sha256, sha256(ARTICLE_V0));
   assert.equal(state.files["brief.md"].upload_url, undefined);
+  assert.equal(state.files["brief.md"].upload_token, undefined);
   assert.ok(!fs.existsSync(path.join(dir, ".growthx/checkout.json")));
+});
+
+test("pull keeps each file's download token, and an editable file's upload token, beside its link", async () => {
+  const manifest = checkOut();
+  await pull(dir, { tool: "check_out_page_brief" });
+  const state = readState(dir);
+  assert.equal(state.files["brief.md"].url, fileUrl);
+  assert.equal(state.files["brief.md"].token, manifest.files[1].token);
+  assert.equal(state.files["article.md"].upload_url, fileUrl);
+  assert.equal(state.files["article.md"].upload_token, manifest.files[0].upload_token);
+  assert.equal(state.files["article.md"].content_hash, "h0");
+  assert.equal(state.files["article.md"].document_id, "doc-1");
+  assert.deepEqual(requests.filter((u) => u !== "/mcp/file"), [], "no query on a download");
 });
 
 test("a context file that changed between check-out and download records what arrived", async () => {
@@ -206,7 +272,8 @@ test("a manifest path through a symlinked folder that leaves the checkout is ref
   files["context/linked/escape.md"] = "escaped\n";
   manifest.files.push({
     path: "context/linked/escape.md",
-    url: `${base}/files/context/linked/escape.md`,
+    url: fileUrl,
+    token: downloadToken("context/linked/escape.md"),
     sha256: sha256("escaped\n"),
     bytes: 8,
   });
@@ -217,7 +284,10 @@ test("a manifest path through a symlinked folder that leaves the checkout is ref
 
   const result = await pull(dir, { tool: "check_out_page_brief" });
   assert.equal(result.code, EXIT.ERROR);
-  assert.match(result.message, /context\/linked\/escape\.md: Refusing path outside the folder/);
+  assert.match(
+    result.message,
+    /context\/linked\/escape\.md: Refusing path outside the folder/,
+  );
   assert.ok(!downloads.includes("context/linked/escape.md"));
   assert.deepEqual(fs.readdirSync(outside), []);
 });
@@ -283,7 +353,7 @@ test("a check-in that lands during a pull keeps its new link and base", async ()
   assert.equal((await pulling).code, EXIT.OK);
 
   const state = readState(dir);
-  assert.equal(state.files["article.md"].upload_url, `${base}/upload/2`);
+  assert.equal(uploadIdOf(state.files["article.md"].upload_token), "/upload/2");
   assert.equal(state.files["article.md"].base_version, "v1");
   assert.equal(state.files["article.md"].checked_in_sha256, sha256(edited));
   assert.equal(state.files["brief.md"].sha256, sha256("# Brief, revised\n"));
@@ -316,7 +386,7 @@ test("a check-in that lands during the second of two held downloads keeps its ne
   assert.equal((await pulling).code, EXIT.OK);
 
   const state = readState(dir);
-  assert.equal(state.files["article.md"].upload_url, `${base}/upload/2`);
+  assert.equal(uploadIdOf(state.files["article.md"].upload_token), "/upload/2");
   assert.equal(state.files["article.md"].base_version, "v1");
   assert.equal(state.files["article.md"].checked_in_sha256, sha256(edited));
   assert.equal(state.files["brief.md"].sha256, sha256("# Brief, revised\n"));
@@ -357,7 +427,7 @@ test("a partial pull keeps the check-out result, and pulling again finishes it w
   assert.equal(article(), edited);
   const file = readState(dir).files["article.md"];
   assert.equal(file.base_version, "v1");
-  assert.equal(file.upload_url, `${base}/upload/2`);
+  assert.equal(uploadIdOf(file.upload_token), "/upload/2");
   assert.equal(downloads.filter((name) => name === "article.md").length, 1);
 });
 
@@ -368,7 +438,7 @@ test("a fresh check-out of an unchanged article takes its new upload link and ba
   assert.equal(result.code, EXIT.OK, result.message);
 
   const file = readState(dir).files["article.md"];
-  assert.equal(file.upload_url, `${base}/upload/9`);
+  assert.equal(uploadIdOf(file.upload_token), "/upload/9");
   assert.equal(file.base_version, "v3");
   assert.equal(file.renewed, undefined);
   assert.equal(article(), ARTICLE_V0);
@@ -384,14 +454,17 @@ test("a fresh check-out of an unchanged article keeps a local edit and the link 
   assert.equal(article(), `${ARTICLE_V0}\nA local edit.\n`);
   assert.match(result.message, /article\.md has edits that aren't checked in/);
   const file = readState(dir).files["article.md"];
-  assert.equal(file.upload_url, `${base}/upload/1`);
+  assert.equal(uploadIdOf(file.upload_token), "/upload/1");
   assert.equal(file.base_version, "v0");
 });
 
 test("pulling the same result again after check-ins that restore its text keeps the newer link", async () => {
   checkOut();
   delete files["brief.md"]; // its download fails, so the result stays for a retry
-  assert.equal((await pull(dir, { tool: "check_out_page_brief" })).code, EXIT.ERROR);
+  assert.equal(
+    (await pull(dir, { tool: "check_out_page_brief" })).code,
+    EXIT.ERROR,
+  );
 
   writeArticle(`${ARTICLE_V0}\nA local edit.\n`);
   onUpload = () => applied(2);
@@ -401,9 +474,12 @@ test("pulling the same result again after check-ins that restore its text keeps 
   assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.OK);
 
   files["brief.md"] = "# Brief\n";
-  assert.equal((await pull(dir, { tool: "check_out_page_brief" })).code, EXIT.OK);
+  assert.equal(
+    (await pull(dir, { tool: "check_out_page_brief" })).code,
+    EXIT.OK,
+  );
   const file = readState(dir).files["article.md"];
-  assert.equal(file.upload_url, `${base}/upload/3`);
+  assert.equal(uploadIdOf(file.upload_token), "/upload/3");
   assert.equal(file.base_version, "v2");
 });
 
@@ -428,7 +504,7 @@ test("a check-in saves the next upload link and base together; an unchanged file
   assert.equal(uploads.length, 1);
   assert.equal(uploads[0].path, "/upload/1");
   const file = readState(dir).files["article.md"];
-  assert.equal(file.upload_url, `${base}/upload/2`);
+  assert.equal(uploadIdOf(file.upload_token), "/upload/2");
   assert.equal(file.base_version, "v1");
 
   const second = await checkIn(dir, { paths: ["article.md"] });
@@ -472,10 +548,7 @@ test("a refused upload reports the server's code and keeps the link", async () =
   const result = await checkIn(dir, { paths: ["article.md"] });
   assert.equal(result.code, EXIT.ERROR);
   assert.match(result.message, /document_locked/);
-  assert.equal(
-    readState(dir).files["article.md"].upload_url,
-    `${base}/upload/1`,
-  );
+  assert.equal(uploadIdOf(readState(dir).files["article.md"].upload_token), "/upload/1");
 });
 
 test("an answer without the next upload link fails loudly and keeps the file pending", async () => {
@@ -485,14 +558,17 @@ test("an answer without the next upload link fails loudly and keeps the file pen
   for (const json of [
     { text: "Checked in." }, // no upload_url or base_version
     "not an object",
-    { upload_url: `${base}/upload/2`, base_version: "v1", merged: true }, // merged with no link
+    { upload_url: fileUrl, upload_token: uploadToken("/upload/2"), base_version: "v1", merged: true }, // merged with no link
   ]) {
     onUpload = () => ({ status: 200, json });
     const result = await checkIn(dir, { paths: ["article.md"] });
     assert.equal(result.code, EXIT.ERROR);
-    assert.match(result.message, /GrowthX's answer to the check-in of article\.md is missing/);
+    assert.match(
+      result.message,
+      /GrowthX's answer to the check-in of article\.md is missing/,
+    );
     const file = readState(dir).files["article.md"];
-    assert.equal(file.upload_url, `${base}/upload/1`);
+    assert.equal(uploadIdOf(file.upload_token), "/upload/1");
     assert.equal(file.base_version, "v0");
     assert.equal(file.checked_in_sha256, sha256(ARTICLE_V0));
     assert.equal(readState(dir).last_check_in.outcome, "malformed_response");
@@ -550,22 +626,31 @@ test("a risky upload answers a preview, applies nothing and never confirms by it
   assert.ok(uploads.every((u) => !u.path.includes("confirm")));
   const file = readState(dir).files["article.md"];
   assert.equal(file.base_version, "v0");
-  assert.equal(file.upload_url, `${base}/upload/1`);
+  assert.equal(uploadIdOf(file.upload_token), "/upload/1");
   assert.equal(file.checked_in_sha256, sha256(ARTICLE_V0));
 
   // The person says yes: the explicit --confirm check-in applies what was previewed.
-  const confirmed = await checkIn(dir, { paths: ["article.md"], confirm: true });
+  const confirmed = await checkIn(dir, {
+    paths: ["article.md"],
+    confirm: true,
+  });
   assert.equal(confirmed.code, EXIT.OK);
   assert.equal(uploads.at(-1).path, "/upload/1?confirm=true");
   assert.equal(uploads.at(-1).body, edited);
-  assert.equal(readState(dir).files["article.md"].checked_in_sha256, sha256(edited));
+  assert.equal(
+    readState(dir).files["article.md"].checked_in_sha256,
+    sha256(edited),
+  );
 });
 
 test("--confirm applies only the text that was previewed; a later edit previews again", async () => {
   await checkedOut();
   onUpload = previewOrApply;
   writeArticle(`${ARTICLE_V0}\nMore.\n`);
-  assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.PREVIEW);
+  assert.equal(
+    (await checkIn(dir, { paths: ["article.md"] })).code,
+    EXIT.PREVIEW,
+  );
 
   writeArticle(`${ARTICLE_V0}\nMore, edited after the preview.\n`);
   const again = await checkIn(dir, { paths: ["article.md"], confirm: true });
@@ -578,8 +663,31 @@ test("--confirm without the file the person agreed to is refused", async () => {
   await checkedOut();
   onUpload = previewOrApply;
   writeArticle(`${ARTICLE_V0}\nMore.\n`);
-  await assert.rejects(checkIn(dir, { confirm: true }), /--confirm needs the file/);
+  await assert.rejects(
+    checkIn(dir, { confirm: true }),
+    /--confirm needs the file/,
+  );
   assert.equal(uploads.length, 0);
+});
+
+test("an upload sends its token as a Bearer header and never in the URL", async () => {
+  await checkedOut();
+  onUpload = () => applied(2);
+  writeArticle(`${ARTICLE_V0}\nMore.\n`);
+  assert.equal((await checkIn(dir, { paths: ["article.md"] })).code, EXIT.OK);
+  assert.ok(requests.every((u) => u === "/mcp/file"), requests.join("\n"));
+  const file = readState(dir).files["article.md"];
+  assert.equal(file.upload_url, fileUrl);
+  assert.equal(file.content_hash, "h1");
+});
+
+test("an upload token GrowthX no longer accepts answers 410 and starts the renewal", async () => {
+  await checkedOut();
+  delete tokens[readState(dir).files["article.md"].upload_token]; // expired, or the base was rewritten
+  writeArticle(`${ARTICLE_V0}\nMore.\n`);
+  const result = await checkIn(dir, { paths: ["article.md"] });
+  assert.equal(result.code, EXIT.RENEW);
+  assert.equal(renewals().files["article.md"].base_version, "v0");
 });
 
 // --- AC13: one upload in flight per file ---------------------------------------------------
@@ -627,7 +735,8 @@ test("AC13 with drift: the newer local file is kept, the merged text is held asi
       await held;
       return applied(2, {
         merged: true,
-        article_url: `${base}/files/merged-1`,
+        article_url: fileUrl,
+        article_token: downloadToken("merged-1"),
         text: 'Checked in: 2 sections changed.\n"Pricing models" had changed in GrowthX since your last pull.',
       });
     }
@@ -665,7 +774,7 @@ test("AC10: a merged answer over an unchanged file writes the merged article bef
   files["merged-1"] = mergedText;
   onUpload = (url) =>
     url.pathname === "/upload/1"
-      ? applied(2, { merged: true, article_url: `${base}/files/merged-1` })
+      ? applied(2, { merged: true, article_url: fileUrl, article_token: downloadToken("merged-1") })
       : applied(3);
   writeArticle(`${ARTICLE_V0}\nA1\n`);
   const result = await checkIn(dir, { paths: ["article.md"] });
@@ -682,13 +791,13 @@ test("AC10: a merged answer over an unchanged file writes the merged article bef
 test("a merged answer whose text doesn't download keeps the old base and holds uploads", async () => {
   await checkedOut();
   onUpload = () =>
-    applied(2, { merged: true, merged_url: `${base}/files/missing` });
+    applied(2, { merged: true, merged_url: fileUrl, merged_token: downloadToken("missing") });
   writeArticle(`${ARTICLE_V0}\nA1\n`);
   const result = await checkIn(dir, { paths: ["article.md"] });
   assert.equal(result.code, EXIT.HELD);
   const file = readState(dir).files["article.md"];
   assert.equal(file.base_version, "v0");
-  assert.equal(file.pending_merge.upload_url, `${base}/upload/2`);
+  assert.equal(uploadIdOf(file.pending_merge.upload_token), "/upload/2");
 
   files["missing"] = `${ARTICLE_V0}\nA1\nGrowthX\n`;
   const retry = await checkIn(dir, { paths: ["article.md"] });
@@ -750,12 +859,15 @@ async function contextCheckedOut() {
   files["overview.md"] = "# Overview\n\nAcme checks things.\n";
   const entry = (name, id) => ({
     path: name,
-    url: `${base}/files/${name}`,
+    url: fileUrl,
+    token: downloadToken(name),
     sha256: sha256(files[name]),
     bytes: Buffer.byteLength(files[name]),
     document_id: id,
     base_version: "b0",
-    upload_url: `${base}/upload/${id}`,
+    content_hash: `${id}-h0`,
+    upload_url: fileUrl,
+    upload_token: uploadToken(`/upload/${id}`),
   });
   fs.mkdirSync(path.join(dir, ".growthx"), { recursive: true });
   fs.writeFileSync(
@@ -774,11 +886,15 @@ function documentRenewal(id, name, uploadPath) {
     path.join(dir, ".growthx/checkout.json"),
     JSON.stringify({
       path: "content.md",
-      url: `${base}/files/${name}`,
+      url: fileUrl,
+      token: downloadToken(name),
       sha256: sha256(files[name]),
+      bytes: Buffer.byteLength(files[name]),
       document_id: id,
       base_version: "b0",
-      upload_url: `${base}${uploadPath}`,
+      content_hash: `${id}-h0`,
+      upload_url: fileUrl,
+      upload_token: uploadToken(uploadPath),
     }),
   );
 }
@@ -798,7 +914,10 @@ test("two expired documents each keep their renewal until it is renewed", async 
   fs.appendFileSync(path.join(dir, "overview.md"), "And more.\n");
 
   assert.equal((await checkIn(dir)).code, EXIT.RENEW);
-  assert.deepEqual(Object.keys(renewals().files).sort(), ["icp.md", "overview.md"]);
+  assert.deepEqual(Object.keys(renewals().files).sort(), [
+    "icp.md",
+    "overview.md",
+  ]);
   assert.equal(renewals().files["icp.md"].record_id, "icp");
   assert.equal(renewals().files["overview.md"].record_id, "ov");
 
@@ -810,7 +929,10 @@ test("two expired documents each keep their renewal until it is renewed", async 
 
   // overview.md still waits for its own renewal and uploads nothing until then.
   const sent = uploads.length;
-  assert.equal((await checkIn(dir, { paths: ["overview.md"] })).code, EXIT.RENEW);
+  assert.equal(
+    (await checkIn(dir, { paths: ["overview.md"] })).code,
+    EXIT.RENEW,
+  );
   assert.equal(uploads.length, sent);
 
   documentRenewal("ov", "overview.md", "/upload/ov-2");
@@ -833,7 +955,10 @@ test("a failed renewal stays marked when another document expires", async () => 
   );
 
   fs.appendFileSync(path.join(dir, "overview.md"), "And more.\n");
-  assert.equal((await checkIn(dir, { paths: ["overview.md"] })).code, EXIT.RENEW);
+  assert.equal(
+    (await checkIn(dir, { paths: ["overview.md"] })).code,
+    EXIT.RENEW,
+  );
   assert.equal(renewals().files["icp.md"].renewal_failed, true);
 
   const sent = uploads.length;
