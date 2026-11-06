@@ -238,6 +238,31 @@ test("an edit made while the download is in flight is kept, not replaced", async
   assert.equal(readState(dir).files["article.md"].base_version, "v0");
 });
 
+test("an edit saved while the pull waits for the state lock is kept, not replaced", async () => {
+  await checkedOut();
+  checkOut({ article: `${ARTICLE_V0}\nA GrowthX edit.\n`, baseVersion: "v5" });
+  const locks = path.join(dir, ".growthx/locks");
+  const stateLock = path.join(locks, "state.lock");
+  const release = gate("article.md");
+  const pulling = pull(dir, { tool: "check_out_page_brief" });
+  await until(() => downloads.includes("article.md"));
+
+  // Another writer holds state.json, so the pull settles article.md under its file lock and waits.
+  fs.writeFileSync(
+    stateLock,
+    JSON.stringify({ pid: process.pid, at: new Date().toISOString() }),
+  );
+  release();
+  await until(() => fs.existsSync(path.join(locks, "article.md.lock")));
+  writeArticle(`${ARTICLE_V0}\nA local edit.\n`);
+  fs.rmSync(stateLock);
+  const result = await pulling;
+
+  assert.equal(article(), `${ARTICLE_V0}\nA local edit.\n`);
+  assert.match(result.message, /article\.md has edits that aren't checked in/);
+  assert.equal(readState(dir).files["article.md"].base_version, "v0");
+});
+
 test("a check-in that lands during a pull keeps its new link and base", async () => {
   await checkedOut();
   const edited = `${ARTICLE_V0}\nA local edit.\n`;

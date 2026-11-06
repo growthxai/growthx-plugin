@@ -523,14 +523,21 @@ async function settle(dir, rel, { target, localSha, known, bytes, record, header
     metaPaths(dir).fileLock(rel),
     { waitMs: UPLOAD_WAIT_MS },
     async () => {
-      const now = readBytes(target);
-      if ((now && sha256(now)) !== localSha) return "edited";
+      const savedSince = (now) => (now && sha256(now)) !== localSha;
+      if (savedSince(readBytes(target))) return "edited";
       let outcome = "settled";
       await updateState(
         dir,
         (current) => {
           if (JSON.stringify(current.files[rel]) !== JSON.stringify(known)) {
             outcome = "checked_in";
+            return;
+          }
+          // Read again: an editor saves without taking either lock, so a save can land while
+          // the pull waits for the state lock.
+          const now = readBytes(target);
+          if (savedSince(now)) {
+            outcome = "edited";
             return;
           }
           if (!now || !now.equals(bytes)) writeFileAtomic(target, bytes);
