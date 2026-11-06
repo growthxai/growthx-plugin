@@ -1,0 +1,98 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bin/test
+
+  # The runtime's frontmatter reader is lenient, and so is scripts/package.mjs. A marketplace,
+  # Codex or ChatGPT may use a real YAML parser, so a skill can load in Claude Code and be
+  # unreadable everywhere else.
+  skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install yq
+        run: |
+          sudo wget -qO /usr/local/bin/yq \
+            https://github.com/mikefarah/yq/releases/download/v4.44.3/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+          yq --version
+      - run: script/validate-skills.sh
+
+  forbidden-terms:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node script/check-forbidden-terms.mjs
+
+  plugin-loads:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@2.1.312
+      - name: Validate the manifest, then require the plugin to load
+        run: script/validate-plugin.sh
+
+  # The release build with every check fatal, without a tag or a GitHub release. The checkout
+  # has no tags, so the "tag already exists" check is left to bin/release on main.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bin/release --dry-run
+
+  # The marketplace source is "./" and Claude Code offers an update only when `version` changes,
+  # so a shipped change without a bump reaches nobody, and the PR still looks green.
+  version-bump:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require a version bump when shipped paths change
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          base="$BASE_SHA"
+          if ! base_ver=$(git show "$base:.claude-plugin/plugin.json" 2>/dev/null | jq -r .version); then
+            echo "no plugin.json at the base; nothing to compare"
+            exit 0
+          fi
+          head_ver=$(jq -r .version .claude-plugin/plugin.json)
+          if [ "$base_ver" != "$head_ver" ]; then
+            echo "version moved: $base_ver -> $head_ver"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$base"...HEAD -- \
+            skills/ hooks/ assets/ .claude-plugin/ .mcp.json openai.json scripts/ README.md LICENSE)
+          if [ -n "$changed" ]; then
+            echo "Shipped files changed while the plugin version stayed at $head_ver:"
+            echo "$changed"
+            echo
+            echo "Bump version in .claude-plugin/plugin.json; see CLAUDE.md, Version."
+            exit 1
+          fi
+          echo "no shipped path touched; no bump needed"

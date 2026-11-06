@@ -1,0 +1,19 @@
+# Thin shim: the reviewer lives in growthxai/ci-reviews. It takes no source inputs; the review
+# discovers its own context from the repo, so CLAUDE.md's "Reviewing changes" section is what
+# routes it. Keep that section current: it is the only pointer.
+name: Claude Review
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+jobs:
+  review:
+    uses: growthxai/ci-reviews/.github/workflows/review.yml@main
+    secrets: inherit
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      # A called workflow cannot request more than the caller grants, and review.yml needs this
+      # to tell a superseded run from a timeout.
+      actions: read

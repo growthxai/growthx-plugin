@@ -1,0 +1,124 @@
+# Terms that must not appear in what a client reads: skills/, README.md, openai.json and
+# .claude-plugin/. script/check-forbidden-terms.mjs reads this file.
+#
+# Format: one JavaScript regular expression per line, matched case-insensitively. A line that
+# starts with (?-i) is matched case-sensitively. Lines starting with # and blank lines are
+# skipped. The # comment above a group is printed with each hit, so say there why the group
+# is banned. A legitimate use gets a more precise rule, never a file exemption.
+
+# Internal names. Clients know the product as GrowthX and the rules as Learned Rules. The word
+# boundary leaves snake_case error codes such as `rulebook_not_law` alone: a client sees that
+# code, so a skill may name it.
+\brule[ -]?books?\b
+\bgrowth ?os\b
+\batlas\b
+
+# Authorization statements. Authorization is the server's: a tool missing from a person's
+# catalog is not there, and a skill never says who may call it.
+\bstaff[ -]only\b
+\bgrowthx staff\b
+growthx_employee
+
+# Client and demo workspace names. Examples use Acme. Add a client's name here when it comes up.
+\bcheckthat\b
+relay\.test
+# The Relay demo workspace. "Relay" is also a verb ("Relay the response line"): only a capitalized Relay that does not
+# start a sentence or a table cell reads as the name.
+(?-i)(?<![.!?:|]\s*|^\s*)\bRelay\b
+
+# Staff-only MCP tools: Atlas's STAFF_ONLY_TOOLS on 2026-11-05. A client never has them, so
+# a skill that names one sends a client after a tool that does not exist. Refresh from atlas:
+#   bin/rails runner 'puts McpController::STAFF_ONLY_TOOLS.map(&:tool_name)'
+\bquery_analytics\b
+\bclient_activity_log\b
+\bregenerate_report\b
+\blist_admin_activity\b
+\bshow_workspace_setup\b
+\bshow_site_sync\b
+\bshow_crawler_config\b
+\bshow_information_architecture\b
+\bshow_content_template_defaults\b
+\badd_cover_image_template_reference_images\b
+\blist_figure_styles\b
+\bshow_figure_style\b
+\bcreate_figure_style\b
+\bupdate_figure_style\b
+\bdelete_figure_style\b
+\bset_default_figure_style\b
+\btest_figure_style\b
+\bset_figure_style_reference_kind\b
+\bdelete_figure_style_reference_image\b
+\badd_figure_style_reference_images\b
+\brecord_writing_rule_quote\b
+\bdelete_writing_rule_quote\b
+\bupdate_writing_voice\b
+\bsearch_knowledge\b
+\blist_knowledge_collections\b
+\bshow_knowledge_collection\b
+\bshow_knowledge_entry\b
+\badd_knowledge_entry\b
+\bupdate_knowledge_entry\b
+\blist_cost_optimizations\b
+\bshow_workflow_costs\b
+\blist_writing_quality_findings\b
+\bshow_question_map_run\b
+\bshow_question_map_coverage_states\b
+\bshow_question_map_replace_preview\b
+\blist_question_map_questions\b
+\blist_question_map_coverage_verdicts\b
+\blookup_question_universe\b
+\blist_question_universe_findings\b
+\brepair_question_universe_finding\b
+\bdismiss_question_universe_finding\b
+\brevert_question_universe_merges\b
+\bprepare_question_map_workspace\b
+\blaunch_question_map_run\b
+\bstart_question_map_stage\b
+\badmit_question_map_run\b
+\brevert_question_map_run\b
+\bapply_question_map_coverage\b
+\bstage_question_map_coverage_candidates\b
+\bmark_question_map_candidate_suggestions\b
+\bcancel_question_map_run\b
+\bbackfill_page_questions\b
+\bcreate_account\b
+\bcreate_workspace\b
+\brun_workspace_setup\b
+\bcancel_workspace_setup\b
+\bcreate_content_template\b
+\bupdate_content_template\b
+\bdelete_content_template\b
+\bclone_content_template\b
+\bseed_content_templates\b
+\bupdate_content_template_defaults\b
+\bcreate_cover_image_template\b
+\bupdate_cover_image_template\b
+\bdelete_cover_image_template\b
+\bset_default_cover_image_template\b
+\btest_cover_image_template\b
+\bdelete_cover_image_template_reference_image\b
+\bcreate_workspace_website\b
+\bupdate_workspace_website\b
+\bdelete_workspace_website\b
+\bcreate_analysis_zone\b
+\bupdate_analysis_zone\b
+\bdelete_analysis_zone\b
+\bpause_analysis_zone\b
+\bresume_analysis_zone\b
+\bset_analysis_zone_ai_visibility\b
+\brun_analysis_zone\b
+\bstop_analysis_zone_run\b
+\bcreate_workspace_sitemap\b
+\bupdate_workspace_sitemap\b
+\bsync_workspace_sitemap\b
+\bdelete_workspace_sitemap\b
+\bcrawl_site\b
+\bpause_site_crawl\b
+\bresume_site_crawl\b
+\bstop_site_crawl\b
+\bupdate_crawler_config\b
+\bbuild_information_architecture\b
+\bconnect_website_connector\b
+\bsync_website_connector\b
+\bsubscribe_ai_visibility_segment\b
+\brefresh_ai_visibility_segment\b
