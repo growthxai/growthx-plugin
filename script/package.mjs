@@ -57,19 +57,14 @@ const CATEGORIES = [
   "Other",
 ];
 
-// Required for MCP review. Claude's directory reads the same three from .claude-plugin/plugin.json,
-// so openai.json only needs to set what Claude's manifest doesn't have.
+// Required for MCP review. They live in openai.json only: Claude's plugin.json has no listing-URL
+// keys, and claude.ai strips unknown ones on sync.
 const LISTING_URLS = [
   "websiteURL",
   "supportURL",
   "privacyPolicyURL",
   "termsOfServiceURL",
 ];
-const FROM_CLAUDE = {
-  supportURL: "supportUrl",
-  privacyPolicyURL: "privacyPolicyUrl",
-  termsOfServiceURL: "termsOfServiceUrl",
-};
 
 const SECRET_PATTERNS = [
   [/sk-[A-Za-z0-9_-]{20,}/, "an API key (sk-...)"],
@@ -123,9 +118,6 @@ export function build({
       );
     else interfaceFields[key] = value;
   }
-  for (const [openaiKey, claudeKey] of Object.entries(FROM_CLAUDE))
-    if (interfaceFields[openaiKey] === undefined && claude[claudeKey])
-      interfaceFields[openaiKey] = claude[claudeKey];
 
   const manifest = { $schema: PLUGIN_SCHEMA };
   for (const key of [
