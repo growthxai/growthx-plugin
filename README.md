@@ -59,7 +59,7 @@ Output: `dist/openai/growthx/` in the portable Agent Plugins layout (root `plugi
 
 Sources:
 
-- `plugin/.claude-plugin/plugin.json`: name, version, author, homepage, repository, license, keywords, and the listing URLs Claude's directory also reads.
+- `plugin/.claude-plugin/plugin.json`: name, version, author, homepage, repository, license, keywords. Claude's plugin format has no listing-URL keys, so the website, support, privacy and terms URLs live in `openai.json`; give them on Claude's directory submission form.
 - `plugin/.mcp.json`: the server URL. The package declares it as `streamable-http` with OAuth through dynamic client registration.
 - `plugin/openai.json`: what only OpenAI reads: the package description, and `interface` (display name, subtitle, long description, category, starter prompts, brand color, icons, listing URLs). A value starting with `TODO` is left out with a warning.
 - `plugin/assets/`: `icon.png` and its source `icon.svg` (the X of the GrowthX wordmark, white on #080A0D) are the listing and composer icon, and Claude's directory icon. The full wordmarks sit beside them.

@@ -37,8 +37,6 @@ function fixture({ openai = {}, icon = png(512, 512) } = {}) {
     repository: "https://github.com/growthxai/growthx-plugin",
     license: "MIT",
     keywords: ["growthx"],
-    privacyPolicyUrl: "https://growthx.ai/legal/privacy-policy",
-    termsOfServiceUrl: "https://growthx.ai/legal/terms-of-service",
   });
   write(".claude-plugin/marketplace.json", {
     name: "growthx",
@@ -63,6 +61,8 @@ function fixture({ openai = {}, icon = png(512, 512) } = {}) {
       category: "Productivity",
       websiteURL: "https://growthx.ai",
       supportURL: "https://growthx.ai/support",
+      privacyPolicyURL: "https://growthx.ai/legal/privacy-policy",
+      termsOfServiceURL: "https://growthx.ai/legal/terms-of-service",
       defaultPrompt: ["What should we write next?"],
       brandColor: "#2357C6",
       composerIcon: "./assets/icon.png",
