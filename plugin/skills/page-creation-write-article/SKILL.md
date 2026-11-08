@@ -72,7 +72,7 @@ Only where you can't run commands on the person's files, or the pull script can'
 
 **Draft.** Before writing, read `writing/guidelines.md` (the Voice Brief and the sections of the Learned Rules you are writing), `writing/trusted-facts.md` and `research/`. `generate_page_brief_article` writes the draft in GrowthX (about an hour; a run handle). To write the draft yourself, write `article.md`; it checks in with the turn like any edit.
 
-**Iterate.** The person edits `article.md` in code mode or comments on its lines, and tells you what to change. Edit the file; the turn's check-in (Check in, above) sends it and the open GrowthX editor reloads with the change. Name the section you changed and where its source is (a file in `research/`).
+**Iterate.** The person edits `article.md` in code mode or comments on its lines, and tells you what to change. Edit the file; the turn's check-in (Check in, above) sends it and the open GrowthX editor reloads with the change. Name the section you changed and where its source is (a file in `research/`). When the change corrects style rather than this piece's content, offer to make it a Learned Rule (`writing-teach-rules`); leave the template alone unless the change is structural.
 
 **Review notes.** `list_page_brief_reviews` and `show_page_brief_review` read a reviewer's notes on the draft. Answer each note in the text, leave your own notes where a reviewer would with `create_page_brief_annotation`, and finish with `complete_page_brief_review` when the person agrees.
 
@@ -107,4 +107,4 @@ Once you've saved it, I'll pull writing/guidelines.md again and redo this draft.
 
 ## After a run of edits
 
-When the person has corrected the writing several times in a session, hand over to the `writing-teach-rules` skill, which asks which corrections should hold beyond this article.
+When the person has corrected the writing several times in a session and those corrections aren't rules yet, hand over to the `writing-teach-rules` skill, which asks which corrections should hold beyond this article.

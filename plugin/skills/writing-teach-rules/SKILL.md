@@ -1,11 +1,22 @@
 ---
 name: writing-teach-rules
-description: Turns the corrections a person made in a session into Learned Rules in GrowthX. Use after a run of edits, or for "remember this for next time", "make this a rule", "what did we teach GrowthX".
+description: Turns style preferences and corrections into Learned Rules in GrowthX. Use for "we don't like X", "always/never ...", "make this a rule", "what did we teach GrowthX", or after a run of edits.
 ---
 
 # Teach rules: corrections that should become rules
 
 Read the `growthx` skill's rules first. Changing the Learned Rules is on the risk list: the corrections preview first, and only the person's yes in this conversation sends them.
+
+## One preference, one rule
+
+When the person states one clear preference ("don't name-drop sources; just link where it makes sense"), don't wait for a run of edits. Fix the draft, then offer it as a rule with `write_writing_rule`: one sentence, as an instruction. It answers a preview; only the person's yes in this conversation sends it with `confirm: true`.
+
+Scope it to where it holds:
+- Everywhere (the default): what to leave out, how to attribute, formatting habits. "Don't report what wasn't found" holds for every article.
+- One kind of writing: `scope_genre` (explainer, how-to, comparison, list, story or opinion), when it fits only that kind. "Name a winner in every comparison" holds for comparisons only.
+- One template: `content_template_id`, when it belongs only to that template's pieces. "Research aggregation, not the author's opinion" for a Study Guide template.
+
+A scoped rule is still a Learned Rule. Never put a style preference in a template's outline or post-processing instead.
 
 ## Ask which corrections should hold
 
