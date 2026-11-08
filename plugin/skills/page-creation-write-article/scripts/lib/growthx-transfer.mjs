@@ -1237,10 +1237,13 @@ function remindCheckOut(input) {
   if (briefRead && !(args.include ?? []).includes("article")) return null;
   if (!briefRead && args.section == null && !args.full) return null;
 
-  const held = checkedOutStates(input.cwd || ".").some((state) =>
-    briefRead
-      ? Boolean(state.record_id) && String(args.page_brief_id ?? "").endsWith(state.record_id)
-      : Object.values(state.files ?? {}).some((file) => file.document_id && file.document_id === args.document_id),
+  // A folder holds the text only when its file is there: a failed pull leaves the state and no file.
+  const held = checkedOutStates(input.cwd || ".").some(({ dir, state }) =>
+    Object.entries(state.files ?? {}).some(([rel, file]) =>
+      (briefRead
+        ? rel === "article.md" && Boolean(state.record_id) && String(args.page_brief_id ?? "").endsWith(state.record_id)
+        : file.document_id && file.document_id === args.document_id) && fs.existsSync(path.join(dir, rel)),
+    ),
   );
   if (held) return null;
 
@@ -1262,7 +1265,7 @@ function checkedOutStates(cwd) {
     const file = metaPaths(dir).state;
     if (!fs.existsSync(file)) return [];
     try {
-      return [readJson(file)];
+      return [{ dir, state: readJson(file) }];
     } catch {
       return [];
     }

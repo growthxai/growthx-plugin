@@ -1409,6 +1409,13 @@ test("the hook stays quiet when a checked-out folder here holds the brief or the
   assert.equal(documentId, "doc-1");
   assert.equal(await read("mcp__x__show_document", { document_id: documentId, full: true }), null);
   assert.ok(await read("mcp__x__show_page_brief", { page_brief_id: "another-brief", include: ["article"] }));
+
+  // The folder itself as the working directory: its parent is the shared temp dir, where other tests' folders hold this brief.
+  fs.rmSync(path.join(dir, "article.md"));
+  const missing = await runHook({
+    hook_event_name: "PostToolUse", tool_name: "mcp__x__show_page_brief", tool_input: { page_brief_id: state.record_id, include: ["article"] }, cwd: dir,
+  });
+  assert.ok(missing, "a folder with no article.md holds nothing");
 });
 
 test("the hook ignores other files, folders that aren't checked out, and other sessions", async () => {
