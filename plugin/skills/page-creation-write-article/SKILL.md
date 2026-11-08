@@ -76,7 +76,9 @@ Only where you can't run commands on the person's files, or the pull script can'
 
 **Review notes.** `list_page_brief_reviews` and `show_page_brief_review` read a reviewer's notes on the draft. Answer each note in the text, leave your own notes where a reviewer would with `create_page_brief_annotation`, and finish with `complete_page_brief_review` when the person agrees.
 
-**Back a claim (follow-up research).** First search `research/` for the claim. When it needs more, call `add_page_brief_research` with one question and a depth (`fast` takes about 10 minutes). It answers:
+**Sources and detail come from the brief's research first.** For "add sources", "what's uncited", "add more detail" or "back this claim up", search `research/` (the research report and every follow-up) before anything else, and cite what you find there. Name what it doesn't cover and offer follow-up research for it; don't look for new sources until the research the brief already has is searched.
+
+**Follow-up research.** New research for a brief goes through `add_page_brief_research`, so the brief keeps it and the next rewrite uses it. Call it with one question and a depth (`fast` takes about 10 minutes). It answers:
 
 ```
 Follow-up research started for "How to price a SaaS pilot". Fast research takes about 10 minutes.
