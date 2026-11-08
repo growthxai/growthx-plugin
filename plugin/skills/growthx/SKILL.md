@@ -30,15 +30,13 @@ GrowthX runs a company's content program: the strategy map, briefs and articles,
 
 **Link back.** Reads and writes return `app_url`. End an answer about a record with "Open it in GrowthX: <app_url>", so the person can see it where the team works.
 
-**Run handles.** A tool that starts work (an outline, a draft, research, a check, a report, a publish) returns `run: { id, status, read_with, read_arguments, poll_after_seconds, app_url }`. `status` is `queued`, `running` or `done`. Tell the person what started and where to watch it, then call `read_with` with `read_arguments` exactly as given after `poll_after_seconds`, until its answer says `done: true`. Long runs (a draft takes about an hour) don't need you to wait in a loop: say when to check back and read it then.
+**Run handles.** A tool that starts work (an outline, a draft, research, a check, a report, a publish) returns `run: { id, status, read_with, read_arguments, poll_after_seconds, app_url }`. `status` is `queued`, `running` or `done`. Following it is your work, not the person's: tell them what started, then call `read_with` with `read_arguments` exactly as given after `poll_after_seconds`, until its answer says `done: true`. Long runs (a draft takes about an hour) don't need you to wait in a loop: say when to check back and read it then. The person never needs the run id, the tool you poll with or the run's `app_url`: link the record the run works on (the brief, the report), and give the run's link only when they ask to watch it.
 
 Frame for a handle:
 
 ```
-Outline started in GrowthX. Run 7f3c…: running.
-Watch it in GrowthX: <app_url>
-Check again in 30 seconds with show_agent_run.
-When it's done, pull the brief again or read the outline with show_page_brief (include: outline).
+GrowthX is writing the outline. I'll bring it in when it's done.
+Open the brief in GrowthX: <the brief's app_url>
 ```
 
 **Previews and risky actions.** A write tool answers a preview first and applies with `confirm: true`. Four kinds of action are risky: a tool that can take one lists those kinds in its `_meta["ai.growthx/risky"]`, and its preview says when this call is one. The kinds: publishing live, unpublishing or changing a live page's slug; deleting or archiving records; changing what steers every article (foundation documents, the Writing Profile and its Learned Rules); bulk changes of more than about 10 records. A preview that says the call is risky needs the person's yes in this conversation before confirm: true, even when they asked for the outcome earlier. A preview without it can be confirmed when the person asked for that outcome.

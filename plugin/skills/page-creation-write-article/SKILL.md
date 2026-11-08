@@ -79,8 +79,7 @@ Only where you can't run commands on the person's files, or the pull script can'
 **Back a claim (follow-up research).** First search `research/` for the claim. When it needs more, call `add_page_brief_research` with one question and a depth (`fast` takes about 10 minutes). It answers:
 
 ```
-Follow-up research started for "How to price a SaaS pilot". Run 9c1a…: running.
-Fast research takes about 10 minutes. Check again in 60 seconds with show_toolbox_run.
+Follow-up research started for "How to price a SaaS pilot". Fast research takes about 10 minutes.
 When it's done, it's listed with the brief's research and the next rewrite uses it.
 ```
 
