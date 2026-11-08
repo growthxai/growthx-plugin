@@ -21,8 +21,7 @@ Read the `growthx` skill's rules first. The map's runs are GrowthX's to start; t
 - Send to production: `add_questions_to_basket`, then `send_basket_to_production` (preview, then confirm; more than about 10 briefs at once is a bulk change and needs the person's yes). `show_basket` reads what's waiting. Each created brief carries a run handle for its outline:
 
   ```
-  2 briefs created. Outline runs: 7f3c…, 91ab…: running.
-  Check again in 60 seconds with show_agent_run.
+  2 briefs created. GrowthX is writing their outlines.
   ```
 
   One question straight to a brief: `accept_page_creation_opportunity`.

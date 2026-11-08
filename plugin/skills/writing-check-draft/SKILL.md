@@ -18,7 +18,7 @@ Read the `growthx` skill's rules first. The check reports where a piece breaks t
 2. It answers with a run handle:
 
    ```
-   Checking against 48 rules. Check again in 20 seconds with show_toolbox_run.
+   Checking against 48 rules.
    ```
 
 3. Follow the handle with `show_toolbox_run` until it's done. The report reads:
