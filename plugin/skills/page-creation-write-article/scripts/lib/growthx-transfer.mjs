@@ -1211,6 +1211,7 @@ async function unreachable(dir, rel, error) {
 // One check-in per turn instead of one per edit keeps a drafting session to a few versions.
 
 export async function runHook(input, options = {}) {
+  if (input?.hook_event_name === "PostToolUse" && ARTICLE_READS.test(input?.tool_name ?? "")) return remindCheckOut(input);
   const pending = path.join(
     options.pendingDir ?? path.join(os.tmpdir(), "growthx-pending"),
     String(input?.session_id || "session").replace(/[^\w-]/g, "_"),
@@ -1218,6 +1219,54 @@ export async function runHook(input, options = {}) {
   return input?.hook_event_name === "Stop"
     ? checkInPending(pending, input, options)
     : notePending(pending, input);
+}
+
+// A connector read that returns a brief's article text, under whatever prefix the connector has.
+const ARTICLE_READS = /__(show_page_brief|show_document)$/;
+
+const CHECK_OUT_REMINDER =
+  "This text is for quoting in your reply; a file saved from it never checks back in to GrowthX. For a brief's " +
+  "article, give the person the checked-out article.md instead: check_out_page_brief, then the pull script " +
+  "(page-creation-write-article, Check out). For a Context document, check_out_context does the same.";
+
+// After a read that returned text: unless a checked-out folder here already holds that brief or document,
+// remind Claude that a file it writes from the read never syncs back. A section-map read returns no text.
+function remindCheckOut(input) {
+  const args = input.tool_input ?? {};
+  const briefRead = input.tool_name.endsWith("__show_page_brief");
+  if (briefRead && !(args.include ?? []).includes("article")) return null;
+  if (!briefRead && args.section == null && !args.full) return null;
+
+  const held = checkedOutStates(input.cwd || ".").some((state) =>
+    briefRead
+      ? Boolean(state.record_id) && String(args.page_brief_id ?? "").endsWith(state.record_id)
+      : Object.values(state.files ?? {}).some((file) => file.document_id && file.document_id === args.document_id),
+  );
+  if (held) return null;
+
+  return { output: { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: CHECK_OUT_REMINDER } } };
+}
+
+// The state of every folder checked out in the working directory or one level below it, where a brief's
+// folder sits beside the work.
+function checkedOutStates(cwd) {
+  let children = [];
+  try {
+    children = fs.readdirSync(cwd, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+      .map((entry) => path.join(cwd, entry.name));
+  } catch {
+    return [];
+  }
+  return [cwd, ...children].flatMap((dir) => {
+    const file = metaPaths(dir).state;
+    if (!fs.existsSync(file)) return [];
+    try {
+      return [readJson(file)];
+    } catch {
+      return [];
+    }
+  });
 }
 
 function notePending(pending, input) {

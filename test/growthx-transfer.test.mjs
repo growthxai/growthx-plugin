@@ -1380,6 +1380,37 @@ test("a clean check-in with more to say than its first line still reaches Claude
   assert.match(result.output.reason, /now holds the merged text/);
 });
 
+test("the hook reminds Claude to check out after reading a brief's article with no folder here", async () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-cwd-"));
+  const read = (tool_name, tool_input) => runHook({ hook_event_name: "PostToolUse", tool_name, tool_input, cwd });
+
+  const reminded = await read("mcp__claude_ai_GrowthOS_by_GrowthX__show_page_brief", { page_brief_id: "brief-1", include: ["article"] });
+  assert.equal(reminded.output.hookSpecificOutput.hookEventName, "PostToolUse");
+  assert.match(reminded.output.hookSpecificOutput.additionalContext, /check_out_page_brief/);
+
+  assert.equal(await read("mcp__plugin_growthx_growthx__show_page_brief", { page_brief_id: "brief-1" }), null);
+  assert.equal(await read("mcp__plugin_growthx_growthx__show_document", { document_id: "doc-9" }), null);
+  assert.match(
+    (await read("mcp__plugin_growthx_growthx__show_document", { document_id: "doc-9", full: true })).output.hookSpecificOutput.additionalContext,
+    /checks back in/,
+  );
+  assert.ok(await read("mcp__plugin_growthx_growthx__show_document", { document_id: "doc-9", section: "Intro" }));
+});
+
+test("the hook stays quiet when a checked-out folder here holds the brief or the document", async () => {
+  await checkedOut();
+  const state = readState(dir);
+  const documentId = Object.values(state.files).find((file) => file.document_id)?.document_id;
+  const read = (tool_name, tool_input) =>
+    runHook({ hook_event_name: "PostToolUse", tool_name, tool_input, cwd: path.dirname(dir) });
+
+  assert.equal(await read("mcp__x__show_page_brief", { page_brief_id: state.record_id, include: ["article"] }), null);
+  assert.equal(await read("mcp__x__show_page_brief", { page_brief_id: `gid://atlas/PageBrief/${state.record_id}`, include: ["article"] }), null);
+  assert.equal(documentId, "doc-1");
+  assert.equal(await read("mcp__x__show_document", { document_id: documentId, full: true }), null);
+  assert.ok(await read("mcp__x__show_page_brief", { page_brief_id: "another-brief", include: ["article"] }));
+});
+
 test("the hook ignores other files, folders that aren't checked out, and other sessions", async () => {
   await checkedOut();
   const pendingDir = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-pending-"));
