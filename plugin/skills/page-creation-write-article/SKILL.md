@@ -1,6 +1,6 @@
 ---
 name: page-creation-write-article
-description: Works a GrowthX brief from outline to published article on its working folder. Use for "open the brief", "write the draft", "address the comments", "back this claim up", "add a chart", "publish it".
+description: Works a GrowthX brief from outline to published article. Use for "open the brief", "can I read the draft", "write the draft", "edit the article", "back this claim up", "add a chart", "publish it".
 allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
@@ -25,6 +25,8 @@ Where you can run commands on the person's files (Claude Code, Codex), a brief c
   writing/                    guidelines.md, trusted-facts.md, voice-samples.md
   .growthx/state.json         record, hash and base per file, upload link, last check-in
 ```
+
+**Check out before showing the article.** The only local copy of an article is the checked-out `article.md`. Check out (steps 1 to 3 below) when an outline, draft or rewrite run finishes, and before you read or edit the article when no folder here holds the brief. To show the person the article, name its path. Never write text from `show_page_brief` or `show_document` to a file: it never checks back in.
 
 `context/` and `writing/` are what GrowthX drafts from, so read them before writing. Edits to them stay local: Context changes go through the `context-update-documents` skill, a correction that should last through the `writing-teach-rules` skill.
 
@@ -62,23 +64,24 @@ When a check-in reports a section that "had changed in GrowthX since your last p
 
 ### Without the folder
 
-Where you can't run commands on the person's files, or without network access, work through the MCP reads and writes: `show_page_brief`, `show_page_brief_research` (read the research report in parts), `show_document` for the article's section map or one section, and `edit_document` to change a passage (preview, then `confirm: true`).
+Only where you can't run commands on the person's files, or the pull script can't reach GrowthX, work through the MCP reads and writes: `show_page_brief`, `show_page_brief_research` (read the research report in parts), `show_document` for the article's section map or one section, and `edit_document` to change a passage (preview, then `confirm: true`).
 
 ## The stages
 
 **Outline and coverage.** `generate_page_brief_outline` starts the outline (a run handle). `run_page_brief_coverage_analysis` scores how much of the brief's questions the outline covers; `show_page_brief_coverage` reads the result; `auto_improve_page_brief_coverage` raises it. Pull again when a run finishes, or read the outline with `show_page_brief` (`include: outline`).
 
-**Draft.** Before writing, read `writing/guidelines.md` (the Voice Brief and the sections of the Learned Rules you are writing), `writing/trusted-facts.md` and `research/`. `generate_page_brief_article` writes the draft in GrowthX (about an hour; a run handle); check out when it's done. To write the draft yourself, write `article.md`; it checks in with the turn like any edit.
+**Draft.** Before writing, read `writing/guidelines.md` (the Voice Brief and the sections of the Learned Rules you are writing), `writing/trusted-facts.md` and `research/`. `generate_page_brief_article` writes the draft in GrowthX (about an hour; a run handle). To write the draft yourself, write `article.md`; it checks in with the turn like any edit.
 
 **Iterate.** The person edits `article.md` in code mode or comments on its lines, and tells you what to change. Edit the file; the turn's check-in (Check in, above) sends it and the open GrowthX editor reloads with the change. Name the section you changed and where its source is (a file in `research/`).
 
 **Review notes.** `list_page_brief_reviews` and `show_page_brief_review` read a reviewer's notes on the draft. Answer each note in the text, leave your own notes where a reviewer would with `create_page_brief_annotation`, and finish with `complete_page_brief_review` when the person agrees.
 
-**Back a claim (follow-up research).** First search `research/` for the claim. When it needs more, call `add_page_brief_research` with one question and a depth (`fast` takes about 10 minutes). It answers:
+**Sources and detail come from the brief's research first.** For "add sources", "what's uncited", "add more detail" or "back this claim up", search `research/` (the research report and every follow-up) before anything else, and cite what you find there. Name what it doesn't cover and offer follow-up research for it; don't look for new sources until the research the brief already has is searched.
+
+**Follow-up research.** New research for a brief goes through `add_page_brief_research`, so the brief keeps it and the next rewrite uses it. Call it with one question and a depth (`fast` takes about 10 minutes). It answers:
 
 ```
-Follow-up research started for "How to price a SaaS pilot". Run 9c1a…: running.
-Fast research takes about 10 minutes. Check again in 60 seconds with show_toolbox_run.
+Follow-up research started for "How to price a SaaS pilot". Fast research takes about 10 minutes.
 When it's done, it's listed with the brief's research and the next rewrite uses it.
 ```
 

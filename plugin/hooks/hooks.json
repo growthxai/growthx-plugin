@@ -1,9 +1,19 @@
 {
-  "description": "Notes each edit to article.md in a checked-out brief folder, and checks it in to GrowthX once when Claude's turn ends.",
+  "description": "Notes each edit to article.md in a checked-out brief folder and checks it in to GrowthX once when Claude's turn ends, and reminds Claude to check a brief out when it reads the article any other way.",
   "hooks": {
     "PostToolUse": [
       {
         "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/page-creation-write-article/scripts/growthx-hook.mjs\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*__show_page_brief$|mcp__.*__show_document$",
         "hooks": [
           {
             "type": "command",
