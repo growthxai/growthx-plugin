@@ -1,5 +1,5 @@
 {
-  "description": "Notes each edit to article.md in a checked-out brief folder and checks it in to GrowthX once when Claude's turn ends, and reminds Claude to check a brief out when it reads the article any other way.",
+  "description": "Notes each edit to article.md in a pulled brief folder and pushes it to GrowthX once when Claude's turn ends, and reminds Claude to pull a brief when it reads the article any other way.",
   "hooks": {
     "PostToolUse": [
       {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The plugin's hook for PostToolUse and Stop: notes each edited article.md in a checked-out folder,
-// then checks it in once when Claude's turn ends. Anything else exits quietly.
+// The plugin's hook for PostToolUse and Stop: notes each edited article.md in a pulled folder,
+// then pushes it once when Claude's turn ends. Anything else exits quietly.
 import { runHook } from "./lib/growthx-transfer.mjs";
 
 let raw = "";
@@ -12,7 +12,7 @@ process.stdin.on("end", async () => {
     if (result) process.stdout.write(`${JSON.stringify(result.output)}\n`);
   } catch (error) {
     process.stdout.write(
-      `${JSON.stringify({ systemMessage: `GrowthX check-in failed: ${error.message} It will be checked in on the next turn.` })}\n`,
+      `${JSON.stringify({ systemMessage: `Saving to GrowthX failed: ${error.message} It will be saved on the next turn.` })}\n`,
     );
   }
   process.exitCode = 0;
