@@ -3,79 +3,65 @@ name: writing-teach-rules
 description: Turns style preferences and corrections into Learned Rules in GrowthX. Use for "we don't like X", "always/never ...", "make this a rule", "what did we teach GrowthX", or after a run of edits.
 ---
 
-# Teach rules: style preferences that should become Learned Rules
+# Teach rules: send the corrections, let GrowthX decide
 
-Read the `growthx` skill's rules first. Changing the Learned Rules is on the risk list: every change previews first, and only the person's yes in this conversation sends it. Risky means that yes, not a last resort: a Learned Rule is where a style preference belongs first.
+Read the `growthx` skill's rules first.
 
-Learned Rules are the workspace's writing system. Each is one sentence about what a draft must or must not do, grouped by section, scoped to where it applies, with a check that runs on every draft, rewrite, import and calibration sample. Every draft reads them, an editor fixes what slipped after drafting, and `writing-check-draft` checks against them. Every change is recorded, with what caused it, and can be undone.
+The person edits and reviews at the same time: they read the draft, tell you what to change, and you change `article.md`. Some of those changes say how the workspace writes. Send them to GrowthX as corrections, and GrowthX decides what each one teaches. Review notes (`create_page_brief_annotation`) are for a person reviewing in GrowthX, not for teaching from your edits.
 
-## Rule, voice or this piece
+## What GrowthX decides
 
-Sort each correction before offering anything:
-- Rule: something a draft must or must not do, that a check can catch. "Don't report what a search didn't find." "Link a source inline; don't name it in the sentence." Learned Rules hold these.
-- Voice: how the writing sounds, with no line to check against. "Drier", "warmer", "less impressed with itself". That's the Voice Brief, which the person edits in GrowthX: give them `voice_brief_app_url` from `show_context_writing_guidelines`.
-- This piece: a fix to this article's facts, argument or emphasis. Fix the draft and teach nothing.
+You send evidence; GrowthX turns it into Learned Rules, one correction at a time:
+- Whether it's a rule (something a draft can break), the voice (how the writing sounds: it waits for the person in the Voice Brief), or neither (a length target, a source policy, a process step, a remark about one article). Neither is logged with its reason and changes nothing.
+- The rule's wording, with where it applies, when breaking it is fine and why; its section; and whether it holds for one kind of writing or every article. It reads the kind from the person's words, never from the piece it was made on.
+- How it meets the rules already there: a correction that says what a rule says reinforces it, one that contradicts a person's rule opens a conflict for someone to settle, and one that contradicts a rule GrowthX inferred replaces it.
+- When it becomes law: a preference stated by someone who manages the workspace's writing applies from the next draft; a correction inferred from what they changed waits until three sightings agree.
 
-## One preference, one rule
+So don't draft the rule, pick its scope or check the Learned Rules for duplicates. Teaching comes before a template edit: the `growthx` skill says when style belongs in a template.
 
-When the person states one clear preference ("don't name-drop sources; just link where it makes sense"), don't wait for a run of edits:
+## What you decide
 
-1. Fix `article.md` first. The rule is a separate offer, and a no to it keeps the fix. You edit the article directly; review notes (`create_page_brief_annotation`) are for a person reviewing in GrowthX, not for teaching from your edits.
-2. Read `show_writing_rulebook`. When a rule already covers the preference, reword or rescope it with `update_writing_rule` instead of adding a near-duplicate. When the preference contradicts a rule, name that rule: the new one will apply and the old one pauses as a conflict until someone settles it.
-3. Draft the rule:
-   - `statement`: one sentence, as an instruction, true of every article in its scope. Name the behaviour, not this article's topic: "Don't report what a search didn't find", not "Don't say no pilot data was found".
-   - `section`: intro, structure, evidence, formatting, voice, cta or lexicon.
-   - Its scope, from the next section.
-4. Call `write_writing_rule` without `confirm`. Show the person the rule, its section and where it applies, and ask:
+For each change the person asked for, one call: does it hold beyond this piece? "Don't report what a search didn't find" does. "Cut the second paragraph" and "the 2024 figure is wrong" don't. Only standing corrections teach anything; GrowthX declines the rest.
+
+Keep a list as you edit. For each standing correction note:
+- `ref`: your id for it, unique in this editing session (`c1`, `c2`).
+- `user_text`: what the person said, in their words. This is the teaching; never paraphrase it.
+- `model_text`: the text they corrected, and `replacement`: what it became.
+- `instruction`: true when they said it ("stop name-dropping sources"), false when you inferred it from what they changed without saying why.
+- `proposed_rule`: optional, your reading of it in one sentence. GrowthX treats it as advice.
+
+## When to send
+
+Send when a stretch of editing settles: the person moves to another part of the piece, asks for a check or to publish, or wraps up. Send every standing correction from that stretch in one call, so repeated ones reinforce one rule instead of minting near-duplicates. Don't send after each edit, and don't hold them past the session.
+
+1. Call `submit_writing_corrections` with the workspace, a `session_ref` for this editing session (the same across sends), `genre` when the piece has a kind (the brief's template gives it as `writing_kind` in `show_content_template`; GrowthX reads it as context, not as the rule's scope), and the corrections. It answers a preview. Changing the Learned Rules is on the risk list, so show it and ask once:
 
    ```
-   I fixed the draft. Make it a Learned Rule for every article?
-   Evidence · "Don't report what a search didn't find."
+   3 of your edits look like how you write, not just this piece:
+    1. "Don't report things that weren't found. Just don't mention them."
+    2. "Don't name-drop sources so much; just link where it makes sense."
+    3. "For this kind of article it's research aggregation, not my opinion."
+   Send them to your Learned Rules? GrowthX decides what each one becomes.
    ```
 
-5. Only their yes in this conversation sends it with `confirm: true`. Then say it applies from the next draft, and that its check derives in the background before `writing-check-draft` can catch it.
-
-## Where the rule applies
-
-Pick the broadest scope that holds:
-1. Every article (no scope): what to leave out, how to attribute, formatting habits.
-2. One kind of writing: `scope_genre`, one of explainer, how-to, comparison, list, story or opinion. "Name a winner in every comparison." A kind reaches every template that writes it, so prefer it to a single template. A brief follows the kind its template lends: `show_content_template` returns it as `writing_kind`. A custom template lends none, so a kind-scoped rule never reaches its briefs.
-3. One template: `content_template_id`, for a rule that fits only that template's pieces. For a custom template it's the only scope short of every article that reaches its briefs. A template can't be deleted while it owns a rule.
-
-Style in a template's outline or post-processing comes after these, for the rare case that belongs to that one article type. Changing a template is rare and usually about structure; the `growthx` skill says how.
-
-## Change, undo and conflicts
-
-- `update_writing_rule` rewords a rule or changes its kind; `retire_writing_rule` stops it without deleting it; `restore_writing_rule` brings it back.
-- `list_writing_rule_changes` shows what changed, why and who made it; `undo_writing_rule_change` takes one change back.
-- `list_writing_rule_conflicts` lists two instructions that disagree, with the older one paused. `settle_writing_rule_conflict` keeps one or answers both with a ruling, after the person chooses.
-
-Each previews first and needs the person's yes.
-
-## Ask which corrections should hold
-
-After a run of edits, the corrections you inferred from what the person changed go to GrowthX together, so repeated ones reinforce one rule: an inferred correction becomes a rule once three agree. Count the corrections and sort them: the ones that should hold beyond this piece, and the ones specific to it. Ask once, listing only the first kind:
-
-```
-You made 6 corrections in this session. These look like they should hold beyond this article:
- 1. Lead with the customer's mistake, not our product.
- 2. "Pilot" not "trial" for paid evaluations.
- 3. No rhetorical questions in intros.
-The other 3 were specific to this piece. Preview what these 3 would teach your workspace's Learned Rules?
-```
-
-The person may drop some ("Yes, skip 3"). That answer prepares the preview; it applies nothing.
-
-## Send them
-
-1. Call `submit_writing_corrections` with the workspace, a `session_ref` for this editing session (the same one if you send the list again), and one entry per correction the person kept. Each entry needs `ref` (your id for it, unique in the session), `user_text` (what the person said or wrote: the teaching), `standing` (true when it should hold beyond this piece; a fix for this piece only isn't sent) and `instruction` (true when the person stated the preference, false when you inferred it from their edits). Add `model_text` (what they corrected), `replacement` and `proposed_rule` when you have them, and `genre` when the correction holds only for one kind of piece. It answers a preview: show it to the person as it came back and ask whether to teach it.
-2. Only after the person says yes to that preview, in this conversation, call it again with the same corrections and `confirm: true`. Keep the `event_key` it returns. A no, or a change to the list, applies nothing; a changed list previews again.
+2. Only after the person's yes in this conversation, call it again with the same corrections and `confirm: true`. Keep the `event_key`. A ref already sent is declined as already taught, so a later send can carry only the new ones.
 3. Rules appear within minutes. Call `list_writing_rule_changes` with `event_key` and read `teaching.state`:
-   - `pending`, `dispatching`, `dispatched`: the rules aren't written yet. Say so and check once more a little later.
-   - `applied`: report the changes the answer returned, each by its rule ("1 became a new rule ("Say pilot, not trial")"). Don't count corrections against changes: one correction can touch several rules or none. Say a correction is waiting for agreement only when the answer records that; otherwise say the rest changed no rule this time.
+   - `pending`, `dispatching`, `dispatched`: not written yet. Say so and check once more a little later.
+   - `applied`: report what changed, each by its rule ("1 became a new rule ("Link a source inline; don't name it in the sentence")"), and what went to the voice or was set aside, with GrowthX's reason. One correction can change several rules or none; don't count one against the other.
    - `failed`: say the teaching failed.
 
 ```
-Sent 2 corrections. 1 became a new rule ("Say pilot, not trial").
-The other was recorded; no rule changed from it yet.
+Sent 3 corrections. 2 became new rules; 1 reinforced "Write as a synthesis of the sources, not a personal opinion".
 ```
+
+## A rule stated outright
+
+When the person dictates a rule to add as it stands ("add a rule: never use the word leverage"), call `write_writing_rule` with their sentence, preview it and send it on their yes. It applies from the next draft. Pass `scope_genre` or `content_template_id` only when they named the kind of writing or the template.
+
+## Reading and changing the Learned Rules
+
+- `show_writing_rulebook` lists the rules; `list_writing_rule_changes` shows what changed, why and who made it, and `undo_writing_rule_change` takes a change back.
+- `update_writing_rule` rewords a rule or changes its kind; `retire_writing_rule` stops it without deleting it; `restore_writing_rule` brings it back.
+- `list_writing_rule_conflicts` lists two instructions that disagree; `settle_writing_rule_conflict` keeps one or answers both with a ruling, after the person chooses.
+
+Each change previews first and needs the person's yes. The Voice Brief itself is edited in GrowthX: give the person `voice_brief_app_url` from `show_context_writing_guidelines`.
