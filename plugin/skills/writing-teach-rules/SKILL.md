@@ -20,7 +20,7 @@ Sort each correction before offering anything:
 
 When the person states one clear preference ("don't name-drop sources; just link where it makes sense"), don't wait for a run of edits:
 
-1. Fix `article.md` first. The rule is a separate offer, and a no to it keeps the fix.
+1. Fix `article.md` first. The rule is a separate offer, and a no to it keeps the fix. You edit the article directly; review notes (`create_page_brief_annotation`) are for a person reviewing in GrowthX, not for teaching from your edits.
 2. Read `show_writing_rulebook`. When a rule already covers the preference, reword or rescope it with `update_writing_rule` instead of adding a near-duplicate. When the preference contradicts a rule, name that rule: the new one will apply and the old one pauses as a conflict until someone settles it.
 3. Draft the rule:
    - `statement`: one sentence, as an instruction, true of every article in its scope. Name the behaviour, not this article's topic: "Don't report what a search didn't find", not "Don't say no pilot data was found".
