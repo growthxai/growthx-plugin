@@ -165,14 +165,23 @@ function ignoreMetaInGit(dir) {
   fs.writeFileSync(file, `${existing}${existing.endsWith("\n") || !existing ? "" : "\n"}${missing.join("\n")}\n`);
 }
 
+// A folder pulled before pull and push saved the tool names they replaced.
+const RENAMED_TOOLS = {
+  check_out_page_brief: "pull_page_brief",
+  check_out_document: "pull_document",
+  check_out_context: "pull_context",
+};
+const currentTool = (tool) => RENAMED_TOOLS[tool] || tool;
+
 export function readState(dir) {
   const file = metaPaths(dir).state;
   if (!fs.existsSync(file)) {
     throw new Error(
-      `${dir} has no ${META_DIR}/state.json. Check the record out first.`,
+      `${dir} has no ${META_DIR}/state.json. Pull the record first.`,
     );
   }
-  return readJson(file);
+  const state = readJson(file);
+  return state.tool ? { ...state, tool: currentTool(state.tool) } : state;
 }
 
 function pidAlive(pid) {
@@ -259,8 +268,10 @@ function readRenewals(dir) {
   const file = metaPaths(dir).renew;
   if (!fs.existsSync(file)) return {};
   const json = readJson(file);
-  if (json.files) return json.files;
-  return json.path ? { [json.path]: json } : {};
+  const files = json.files || (json.path ? { [json.path]: json } : {});
+  return Object.fromEntries(
+    Object.entries(files).map(([rel, handoff]) => [rel, { ...handoff, tool: currentTool(handoff.tool) }]),
+  );
 }
 
 // Adds or removes one file's handoff under a lock, so two expirations keep both; the file goes
@@ -467,7 +478,7 @@ export async function pull(dir, options = {}) {
   const pullSha = sha256(fs.readFileSync(manifestFile));
 
   const previous = fs.existsSync(paths.state) ? readJson(paths.state) : null;
-  const tool = options.tool || manifest.tool || previous?.tool;
+  const tool = options.tool || manifest.tool || currentTool(previous?.tool);
   if (!PULL_TOOLS[tool]) {
     throw new Error(
       `Pass --tool with the pull tool that made this result (${Object.keys(PULL_TOOLS).join(", ")}).`,
@@ -1123,7 +1134,7 @@ function held(dir, rel) {
 
 async function expired(dir, rel, file) {
   const state = readState(dir);
-  const renewal = file.renewal || renewalFor(file, state);
+  const renewal = file.renewal ? { ...file.renewal, tool: currentTool(file.renewal.tool) } : renewalFor(file, state);
   const handoff = {
     record_type: renewal.record_type,
     record_id: renewal.record_id,

@@ -228,7 +228,7 @@ const until = async (condition) => {
   while (!condition()) await new Promise((r) => setTimeout(r, 10));
 };
 
-async function checkedOut() {
+async function pulledFolder() {
   servePull();
   const result = await pull(dir, { tool: "pull_page_brief" });
   assert.equal(result.code, EXIT.OK, result.message);
@@ -237,7 +237,7 @@ async function checkedOut() {
 // --- pull ----------------------------------------------------------------------------------
 
 test("pull downloads every file and records each file's hash, base and upload link", async () => {
-  await checkedOut();
+  await pulledFolder();
   assert.equal(article(), ARTICLE_V0);
   assert.equal(
     fs.readFileSync(path.join(dir, "context/company-overview.md"), "utf8"),
@@ -271,7 +271,7 @@ test("pull keeps each file's download token, and an editable file's upload token
 
 test("a pulled folder's .growthx/ ignores itself in git, so its tokens are never committed", async () => {
   execFileSync("git", ["init", "-q", dir]);
-  await checkedOut();
+  await pulledFolder();
   assert.equal(fs.readFileSync(path.join(dir, ".growthx/.gitignore"), "utf8"), "*\n");
   const status = execFileSync("git", ["-C", dir, "status", "--porcelain", "--untracked-files=all"], {
     encoding: "utf8",
@@ -283,13 +283,13 @@ test("a pulled folder's .growthx/ ignores itself in git, so its tokens are never
 test("a .gitignore the person changed in .growthx/ keeps their lines and still ignores the token files", async () => {
   fs.mkdirSync(path.join(dir, ".growthx"), { recursive: true });
   fs.writeFileSync(path.join(dir, ".growthx/.gitignore"), "*\n!notes.md\n");
-  await checkedOut();
+  await pulledFolder();
   assert.equal(
     fs.readFileSync(path.join(dir, ".growthx/.gitignore"), "utf8"),
     "*\n!notes.md\nstate.json\npull.json\nrenew.json\n",
   );
 
-  await checkedOut();
+  await pulledFolder();
   assert.match(fs.readFileSync(path.join(dir, ".growthx/.gitignore"), "utf8"), /renew\.json\n$/);
   assert.equal(fs.readFileSync(path.join(dir, ".growthx/.gitignore"), "utf8").match(/state\.json/g).length, 1);
 });
@@ -306,7 +306,7 @@ test("an article.md already in the folder and never pulled is kept, and the pull
 });
 
 test("a fresh pull that brings back the first-pulled text on a newer base replaces the checked-in copy", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = () => applied(2);
   writeArticle(`${ARTICLE_V0}\nA1\n`);
   assert.equal((await push(dir, { paths: ["article.md"] })).code, EXIT.OK);
@@ -319,7 +319,7 @@ test("a fresh pull that brings back the first-pulled text on a newer base replac
 });
 
 test("a fresh pull that takes new links for a file settles its expired-link handoff", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = () => ({ status: 410, json: { error: { code: "link_expired" } } });
   writeArticle(`${ARTICLE_V0}\nA1\n`);
   assert.equal((await push(dir, { paths: ["article.md"] })).code, EXIT.RENEW);
@@ -391,7 +391,7 @@ test("article.md must match its manifest hash exactly", async () => {
 });
 
 test("pulling again replaces what changed in GrowthX and keeps an article with edits not pushed", async () => {
-  await checkedOut();
+  await pulledFolder();
   writeArticle(`${ARTICLE_V0}\nA local edit.\n`);
   servePull({
     article: `${ARTICLE_V0}\nA GrowthX edit.\n`,
@@ -413,7 +413,7 @@ test("pulling again replaces what changed in GrowthX and keeps an article with e
 });
 
 test("a manifest path through a symlinked folder that leaves the pulled folder is refused", async () => {
-  await checkedOut();
+  await pulledFolder();
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), "outside-"));
   fs.symlinkSync(outside, path.join(dir, "context/linked"));
   const manifest = servePull();
@@ -441,7 +441,7 @@ test("a manifest path through a symlinked folder that leaves the pulled folder i
 });
 
 test("an edit made while the download is in flight is kept, not replaced", async () => {
-  await checkedOut();
+  await pulledFolder();
   servePull({ article: `${ARTICLE_V0}\nA GrowthX edit.\n`, baseVersion: "v5" });
   const release = gate("article.md");
   const pulling = pull(dir, { tool: "pull_page_brief" });
@@ -457,7 +457,7 @@ test("an edit made while the download is in flight is kept, not replaced", async
 });
 
 test("an edit saved while the pull waits for the state lock is kept, not replaced", async () => {
-  await checkedOut();
+  await pulledFolder();
   servePull({ article: `${ARTICLE_V0}\nA GrowthX edit.\n`, baseVersion: "v5" });
   const locks = path.join(dir, ".growthx/locks");
   const stateLock = path.join(locks, "state.lock");
@@ -482,7 +482,7 @@ test("an edit saved while the pull waits for the state lock is kept, not replace
 });
 
 test("a push that lands during a pull keeps its new link and base", async () => {
-  await checkedOut();
+  await pulledFolder();
   const edited = `${ARTICLE_V0}\nA local edit.\n`;
   writeArticle(edited);
   onUpload = () => ({
@@ -509,7 +509,7 @@ test("a push that lands during a pull keeps its new link and base", async () => 
 });
 
 test("a push that lands during the second of two held downloads keeps its new link and base", async () => {
-  await checkedOut();
+  await pulledFolder();
   const manifest = servePull({ brief: "# Brief, revised\n" });
   files["context/company-overview.md"] = "Acme checks more things.\n";
   manifest.files[2].sha256 = sha256(files["context/company-overview.md"]);
@@ -580,7 +580,7 @@ test("a partial pull keeps the pull result, and pulling again finishes it withou
 });
 
 test("a fresh pull of an unchanged article takes its new upload link and base", async () => {
-  await checkedOut();
+  await pulledFolder();
   servePull({ baseVersion: "v3", uploadPath: "/upload/9" });
   const result = await pull(dir, { tool: "pull_page_brief" });
   assert.equal(result.code, EXIT.OK, result.message);
@@ -594,7 +594,7 @@ test("a fresh pull of an unchanged article takes its new upload link and base", 
 });
 
 test("a fresh pull of an unchanged article keeps a local edit and the link it was made on", async () => {
-  await checkedOut();
+  await pulledFolder();
   writeArticle(`${ARTICLE_V0}\nA local edit.\n`);
   servePull({ baseVersion: "v3", uploadPath: "/upload/9" });
   const result = await pull(dir, { tool: "pull_page_brief" });
@@ -634,7 +634,7 @@ test("pulling the same result again after pushes that restore its text keeps the
 // --- push ------------------------------------------------------------------------------
 
 test("a push saves the next upload link and base together; an unchanged file sends nothing", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = () => applied(2);
   writeArticle(
     ARTICLE_V0.replace(
@@ -662,7 +662,7 @@ test("a push saves the next upload link and base together; an unchanged file sen
 });
 
 test("document_changed is retried with the same upload", async () => {
-  await checkedOut();
+  await pulledFolder();
   let calls = 0;
   onUpload = () =>
     (calls += 1) === 1
@@ -682,7 +682,7 @@ test("document_changed is retried with the same upload", async () => {
 });
 
 test("a refused upload reports the server's code and keeps the link", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = () => ({
     status: 409,
     json: {
@@ -700,7 +700,7 @@ test("a refused upload reports the server's code and keeps the link", async () =
 });
 
 test("an answer without the next upload link fails loudly and keeps the file pending", async () => {
-  await checkedOut();
+  await pulledFolder();
   const edited = `${ARTICLE_V0}\nMore.\n`;
   writeArticle(edited);
   for (const json of [
@@ -743,7 +743,7 @@ const previewOrApply = (url) =>
       };
 
 test("a risky upload answers a preview, applies nothing and never confirms by itself", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = previewOrApply;
   const edited = `${ARTICLE_V0}\nMore.\n`;
   writeArticle(edited);
@@ -785,7 +785,7 @@ test("a risky upload answers a preview, applies nothing and never confirms by it
 });
 
 test("--confirm applies only the text that was previewed; a later edit previews again", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = previewOrApply;
   writeArticle(`${ARTICLE_V0}\nMore.\n`);
   assert.equal(
@@ -801,7 +801,7 @@ test("--confirm applies only the text that was previewed; a later edit previews 
 });
 
 test("--confirm without the file the person agreed to is refused", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = previewOrApply;
   writeArticle(`${ARTICLE_V0}\nMore.\n`);
   await assert.rejects(
@@ -812,7 +812,7 @@ test("--confirm without the file the person agreed to is refused", async () => {
 });
 
 test("an upload sends its token as a Bearer header and never in the URL", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = () => applied(2);
   writeArticle(`${ARTICLE_V0}\nMore.\n`);
   assert.equal((await push(dir, { paths: ["article.md"] })).code, EXIT.OK);
@@ -823,7 +823,7 @@ test("an upload sends its token as a Bearer header and never in the URL", async 
 });
 
 test("an upload refused for a missing token (401) says so plainly and keeps the file pending", async () => {
-  await checkedOut();
+  await pulledFolder();
   const state = readState(dir);
   delete state.files["article.md"].upload_token;
   fs.writeFileSync(path.join(dir, ".growthx/state.json"), JSON.stringify(state));
@@ -843,7 +843,7 @@ test("an upload refused for a missing token (401) says so plainly and keeps the 
 });
 
 test("a rate-limited upload (429) is not retried; it says when, and the next push lands it", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = () => applied(2);
   const edited = `${ARTICLE_V0}\nMore.\n`;
   writeArticle(edited);
@@ -868,7 +868,7 @@ test("a rate-limited upload (429) is not retried; it says when, and the next pus
 });
 
 test("an upload token GrowthX no longer accepts answers 410 and starts the renewal", async () => {
-  await checkedOut();
+  await pulledFolder();
   delete tokens[readState(dir).files["article.md"].upload_token]; // expired, or the base was rewritten
   writeArticle(`${ARTICLE_V0}\nMore.\n`);
   const result = await push(dir, { paths: ["article.md"] });
@@ -879,7 +879,7 @@ test("an upload token GrowthX no longer accepts answers 410 and starts the renew
 // --- AC13: one upload in flight per file ---------------------------------------------------
 
 test("AC13 without drift: a save during an upload waits, then uploads against the new base", async () => {
-  await checkedOut();
+  await pulledFolder();
   let release;
   const held = new Promise((resolve) => (release = resolve));
   onUpload = async (url) => {
@@ -911,7 +911,7 @@ test("AC13 without drift: a save during an upload waits, then uploads against th
 });
 
 test("AC13 with drift: the newer local file is kept, the merged text is held aside, and uploads stop", async () => {
-  await checkedOut();
+  await pulledFolder();
   const mergedText = `${ARTICLE_V0.replace("Three models.", "Four models, says GrowthX.")}\nA1\n`;
   files["merged-1"] = mergedText;
   let release;
@@ -955,7 +955,7 @@ test("AC13 with drift: the newer local file is kept, the merged text is held asi
 });
 
 test("AC10: a merged answer over an unchanged file writes the merged article before the next upload", async () => {
-  await checkedOut();
+  await pulledFolder();
   const mergedText = `${ARTICLE_V0.replace("Three models.", "Four models, says GrowthX.")}\nA1\n`;
   files["merged-1"] = mergedText;
   onUpload = (url) =>
@@ -975,7 +975,7 @@ test("AC10: a merged answer over an unchanged file writes the merged article bef
 });
 
 test("a merged answer whose text doesn't download keeps the old base and holds uploads", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = () =>
     applied(2, { merged: true, merged_url: fileUrl, merged_token: downloadToken("missing") });
   writeArticle(`${ARTICLE_V0}\nA1\n`);
@@ -995,7 +995,7 @@ test("a merged answer whose text doesn't download keeps the old base and holds u
 // --- AC15: the 410 handoff -----------------------------------------------------------------
 
 test("AC15: a 410 writes renew.json, the renewal keeps the saved base, and the retry lands", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = (url) =>
     url.pathname === "/upload/1"
       ? { status: 410, json: { error: { code: "link_expired" } } }
@@ -1158,7 +1158,7 @@ test("a failed renewal stays marked when another document expires", async () => 
 test("the recovery commands pass a folder name with $(...) and backticks through the shell as is", async () => {
   dir = path.join(dir, "acme $(touch pwned) `touch pwned2` it's");
   fs.mkdirSync(dir);
-  await checkedOut();
+  await pulledFolder();
   onUpload = () => ({ status: 410, json: { error: { code: "link_expired" } } });
   writeArticle(`${ARTICLE_V0}\nA1\n`);
   const { message } = await push(dir, { paths: ["article.md"] });
@@ -1181,8 +1181,29 @@ test("the recovery commands pass a folder name with $(...) and backticks through
   assert.deepEqual(fs.readdirSync(sandbox), []);
 });
 
+test("a folder pulled before pull and push renews through the tool that replaced its saved one", async () => {
+  await pulledFolder();
+  const stateFile = path.join(dir, ".growthx", "state.json");
+  const state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  const article = state.files["article.md"];
+  fs.writeFileSync(stateFile, JSON.stringify({
+    ...state,
+    tool: "check_out_page_brief",
+    files: { ...state.files, "article.md": { ...article, renewal: { ...article.renewal, tool: "check_out_page_brief" } } },
+  }));
+  onUpload = () => ({ status: 410, json: { error: { code: "link_expired" } } });
+  writeArticle(`${ARTICLE_V0}\nA1\n`);
+
+  const { code, message } = await push(dir, { paths: ["article.md"] });
+  assert.equal(code, EXIT.RENEW);
+  assert.match(message, /call pull_page_brief with page_brief_id: "brief-1"/);
+  assert.doesNotMatch(message, /check_out_/);
+  const renew = JSON.parse(fs.readFileSync(path.join(dir, ".growthx", "renew.json"), "utf8"));
+  assert.equal(renew.files["article.md"].tool, "pull_page_brief");
+});
+
 test("AC15b: after a push, a renewal uses the base the file was last pushed against", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = (url) =>
     url.pathname === "/upload/1"
       ? applied(2)
@@ -1198,7 +1219,7 @@ test("AC15b: after a push, a renewal uses the base the file was last pushed agai
 });
 
 test("a renewal that comes back on another base is refused", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = () => ({ status: 410, json: { error: { code: "link_expired" } } });
   writeArticle(`${ARTICLE_V0}\nA1\n`);
   await push(dir, { paths: ["article.md"] });
@@ -1210,7 +1231,7 @@ test("a renewal that comes back on another base is refused", async () => {
 });
 
 test("when the renewed link expires too, the person reads the expired-link sentence", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = () => ({ status: 410, json: { error: { code: "link_expired" } } });
   writeArticle(`${ARTICLE_V0}\nA1\n`);
   await push(dir, { paths: ["article.md"] });
@@ -1230,7 +1251,7 @@ test("when the renewed link expires too, the person reads the expired-link sente
 });
 
 test("an unreachable GrowthX names the network setting and keeps the file for the next turn", async () => {
-  await checkedOut();
+  await pulledFolder();
   const state = readState(dir);
   state.files["article.md"].upload_url = "http://127.0.0.1:1/upload/1";
   fs.writeFileSync(
@@ -1245,7 +1266,7 @@ test("an unreachable GrowthX names the network setting and keeps the file for th
 });
 
 test("after the renewed link expires too, a renewal on the saved base recovers and the edit lands", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = (url) =>
     url.pathname === "/upload/9"
       ? applied(9)
@@ -1286,7 +1307,7 @@ test("after the renewed link expires too, a renewal on the saved base recovers a
 });
 
 test("a token is never sent to a link that isn't GrowthX's", async () => {
-  await checkedOut();
+  await pulledFolder();
   const state = readState(dir);
   state.files["article.md"].upload_url = "https://attacker.example/mcp/file";
   fs.writeFileSync(path.join(dir, ".growthx", "state.json"), JSON.stringify(state));
@@ -1297,7 +1318,7 @@ test("a token is never sent to a link that isn't GrowthX's", async () => {
 });
 
 test("a link on this machine gets no token without the local opt-in", async () => {
-  await checkedOut();
+  await pulledFolder();
   writeArticle(`${ARTICLE_V0}\nA1\n`);
   delete process.env.GROWTHX_LOCAL;
   try {
@@ -1334,7 +1355,7 @@ test("replaying an older result never marks a local revert as pushed", async () 
 // --- the hook ------------------------------------------------------------------------------
 
 test("the hook pushes an article.md edited several times once, when the turn ends", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = () => applied(2);
   const pendingDir = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-pending-"));
   const edit = { hook_event_name: "PostToolUse", session_id: "s1", tool_name: "Edit", tool_input: { file_path: path.join(dir, "article.md") } };
@@ -1356,7 +1377,7 @@ test("the hook pushes an article.md edited several times once, when the turn end
 });
 
 test("a result Claude must act on blocks the stop once, then only reports", async () => {
-  await checkedOut();
+  await pulledFolder();
   onUpload = previewOrApply;
   writeArticle(`${ARTICLE_V0}\nMore.\n`);
 
@@ -1369,7 +1390,7 @@ test("a result Claude must act on blocks the stop once, then only reports", asyn
 });
 
 test("a clean push with more to say than its first line still reaches Claude", async () => {
-  await checkedOut();
+  await pulledFolder();
   files["merged-1"] = `${ARTICLE_V0.replace("Three models.", "Four models, says GrowthX.")}\nA1\n`;
   onUpload = () => applied(2, { merged: true, article_url: fileUrl, article_token: downloadToken("merged-1") });
   writeArticle(`${ARTICLE_V0}\nA1\n`);
@@ -1398,7 +1419,7 @@ test("the hook reminds Claude to pull after reading a brief's article with no fo
 });
 
 test("the hook stays quiet when a pulled folder here holds the brief or the document", async () => {
-  await checkedOut();
+  await pulledFolder();
   const state = readState(dir);
   const documentId = Object.values(state.files).find((file) => file.document_id)?.document_id;
   const read = (tool_name, tool_input) =>
@@ -1419,7 +1440,7 @@ test("the hook stays quiet when a pulled folder here holds the brief or the docu
 });
 
 test("the hook ignores other files, folders that aren't pulled, and other sessions", async () => {
-  await checkedOut();
+  await pulledFolder();
   const pendingDir = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-pending-"));
   const loose = fs.mkdtempSync(path.join(os.tmpdir(), "loose-"));
   for (const file of [path.join(dir, "brief.md"), path.join(loose, "article.md")]) {
