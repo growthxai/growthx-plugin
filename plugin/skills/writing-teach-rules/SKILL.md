@@ -11,12 +11,12 @@ Read the `growthx` skill's rules first. Changing the Learned Rules is on the ris
 
 When the person states one clear preference ("don't name-drop sources; just link where it makes sense"), don't wait for a run of edits. Fix the draft, then offer it as a rule with `write_writing_rule`: one sentence, as an instruction. It answers a preview; only the person's yes in this conversation sends it with `confirm: true`.
 
-Scope it to where it holds:
-- Everywhere (the default): what to leave out, how to attribute, formatting habits. "Don't report what wasn't found" holds for every article.
-- One kind of writing: `scope_genre` (explainer, how-to, comparison, list, story or opinion), when it fits only that kind. "Name a winner in every comparison" holds for comparisons only.
-- One template: `content_template_id`, when it belongs only to that template's pieces. "Research aggregation, not the author's opinion" for a Study Guide template.
+Scope it to the broadest place it holds, in this order:
+- Everywhere: what to leave out, how to attribute, formatting habits. "Don't report what wasn't found" holds for every article.
+- One kind of writing: `scope_genre` (explainer, how-to, comparison, list, story or opinion). Prefer a genre to a template: it carries the rule to every template that writes that kind of piece. "Research aggregation, not the author's opinion" can hold for explainers.
+- One template: `content_template_id`, when the rule makes sense only for that template's pieces.
 
-A scoped rule is still a Learned Rule. Never put a style preference in a template's outline or post-processing instead.
+Writing style into a template's outline or post-processing comes after these, for the rare case that belongs to that one article type.
 
 ## Ask which corrections should hold
 
