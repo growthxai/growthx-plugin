@@ -59,6 +59,7 @@ function fixture({ openai = {}, icon = png(512, 512) } = {}) {
       longDescription: "GrowthX runs a company's content program.",
       developerName: "GrowthX",
       category: "Productivity",
+      capabilities: ["Read", "Write"],
       websiteURL: "https://growthx.ai",
       supportURL: "https://growthx.ai/support",
       privacyPolicyURL: "https://growthx.ai/legal/privacy-policy",
@@ -78,7 +79,9 @@ const readOut = (result, rel) =>
   JSON.parse(fs.readFileSync(path.join(result.pluginDir, rel), "utf8"));
 
 test("builds the portable plugin.json and mcp.json from the Claude layout", () => {
-  const result = build({ root: fixture(), release: true, zip: false });
+  const root = fixture();
+  build({ root, zip: false }); // writes the native manifest the fixture lacks
+  const result = build({ root, release: true, zip: false });
   assert.deepEqual(result.errors, []);
   assert.deepEqual(result.warnings, []);
   assert.equal(result.failed, false);
@@ -212,6 +215,46 @@ test("a secret in openai.json metadata fails, because the generated plugin.json 
     result.errors.join("\n"),
     /growthx\/plugin\.json looks like it holds a GitHub token/,
   );
+});
+
+test("writes the native manifest ChatGPT and Codex read from the plugin folder", () => {
+  const root = fixture();
+  const first = build({ root, zip: false });
+  assert.match(
+    first.warnings.join("\n"),
+    /\.codex-plugin\/plugin\.json was missing and is now regenerated/,
+  );
+
+  const native = JSON.parse(
+    fs.readFileSync(path.join(root, ".codex-plugin/plugin.json"), "utf8"),
+  );
+  assert.equal(native.name, "growthx");
+  assert.equal(native.version, "1.2.3");
+  assert.equal(native.description, "For ChatGPT and Codex.");
+  assert.equal(native.skills, "./skills/");
+  assert.equal(native.mcpServers, "./.mcp.json");
+  assert.equal(native.$schema, undefined);
+  assert.equal(native.interface.displayName, "GrowthX");
+  assert.deepEqual(native.interface.defaultPrompt, ["What should we write next?"]);
+  assert.equal(native.interface.supportURL, undefined);
+
+  assert.deepEqual(build({ root, zip: false }).warnings, []);
+});
+
+test("a stale native manifest is rewritten, warns, and fails --release", () => {
+  const root = fixture();
+  build({ root, zip: false });
+  const claudeManifest = path.join(root, ".claude-plugin/plugin.json");
+  const claude = JSON.parse(fs.readFileSync(claudeManifest, "utf8"));
+  fs.writeFileSync(claudeManifest, JSON.stringify({ ...claude, version: "1.3.0" }));
+
+  const release = build({ root, release: true, zip: false });
+  assert.equal(release.failed, true);
+  assert.match(release.warnings.join("\n"), /was out of date and is now regenerated/);
+  const native = JSON.parse(
+    fs.readFileSync(path.join(root, ".codex-plugin/plugin.json"), "utf8"),
+  );
+  assert.equal(native.version, "1.3.0");
 });
 
 test("reads PNG dimensions from the header", () => {
