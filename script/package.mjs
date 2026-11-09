@@ -9,6 +9,11 @@
 // Plugins layout: root plugin.json and mcp.json, skills/ and assets/, and no hooks (a plugin with
 // lifecycle hooks can't be submitted to the OpenAI directory). OpenAI-only metadata lives in
 // openai.json; the listing URLs Claude's directory also reads stay in .claude-plugin/plugin.json.
+//
+// The build also writes plugin/.codex-plugin/plugin.json, the native manifest that ChatGPT
+// workspace import and Codex read from the plugin folder ahead of .claude-plugin/plugin.json.
+// It is committed, because an import reads the branch, not a build: a stale one is a warning,
+// so the release build in CI fails until the regenerated file is committed.
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -77,6 +82,27 @@ const SECRET_PATTERNS = [
     "a hard-coded credential",
   ],
 ];
+
+// The interface keys the native manifest accepts. supportURL is not one: it goes to the
+// directory submission only, through the portable package.
+const NATIVE_INTERFACE_KEYS = [
+  "displayName",
+  "shortDescription",
+  "longDescription",
+  "developerName",
+  "category",
+  "capabilities",
+  "websiteURL",
+  "privacyPolicyURL",
+  "termsOfServiceURL",
+  "brandColor",
+  "composerIcon",
+  "logo",
+  "logoDark",
+  "screenshots",
+  "defaultPrompt",
+];
+const NATIVE_MANIFEST = ".codex-plugin/plugin.json";
 
 const isTodo = (value) =>
   typeof value === "string" && /^\s*TODO\b/i.test(value);
@@ -186,12 +212,52 @@ export function build({
   // Scans every file the package holds, plugin.json included, so it runs once all are written.
   checkFiles(pluginDir, { fail });
 
+  writeNativeManifest({
+    root,
+    manifest,
+    hasMcp: Object.keys(claudeMcp.mcpServers ?? {}).length > 0,
+    warn,
+  });
+
   let zipPath = null;
   if (zip && errors.length === 0 && !(release && warnings.length))
     zipPath = makeZip(outDir, name, fail);
 
   const failed = errors.length > 0 || (release && warnings.length > 0);
   return { pluginDir, zipPath, errors, warnings, failed };
+}
+
+// Same identity and interface as the portable package, minus what the native manifest refuses.
+// Paths resolve against plugin/, where .mcp.json, skills/ and assets/ already sit.
+function writeNativeManifest({ root, manifest, hasMcp, warn }) {
+  const ui = manifest.extensions["com.openai"].interface;
+  const native = {};
+  for (const key of [
+    "name",
+    "version",
+    "description",
+    "author",
+    "homepage",
+    "repository",
+    "license",
+    "keywords",
+  ])
+    if (manifest[key] !== undefined) native[key] = manifest[key];
+  native.skills = "./skills/";
+  if (hasMcp) native.mcpServers = "./.mcp.json";
+  native.interface = Object.fromEntries(
+    Object.entries(ui).filter(([key]) => NATIVE_INTERFACE_KEYS.includes(key)),
+  );
+
+  const file = path.join(root, NATIVE_MANIFEST);
+  const text = `${JSON.stringify(native, null, 2)}\n`;
+  const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+  if (current === text) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  warn(
+    `${NATIVE_MANIFEST} was ${current === null ? "missing" : "out of date"} and is now regenerated: commit it, since ChatGPT and Codex read it from the branch.`,
+  );
 }
 
 function validate({ pluginDir, manifest, servers, todo, fail, warn }) {
@@ -242,6 +308,12 @@ function validate({ pluginDir, manifest, servers, todo, fail, warn }) {
     fail(
       `interface.category "${ui.category}" must be one of: ${CATEGORIES.join(", ")}.`,
     );
+
+  // The native manifest requires both; the portable package does not.
+  if (ui.capabilities === undefined && !todo.has("capabilities"))
+    warn("interface.capabilities is missing.");
+  if (ui.defaultPrompt === undefined && !todo.has("defaultPrompt"))
+    warn("interface.defaultPrompt is missing.");
 
   if (ui.capabilities !== undefined) {
     if (
