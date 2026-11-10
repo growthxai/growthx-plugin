@@ -14,53 +14,53 @@ Finding a brief, or turning an idea into one, is the `page-creation-start-brief`
 
 ## The working folder
 
-Where you can run commands on the person's files (Claude Code, Codex), a brief checks out as a folder:
+Where you can run commands on the person's files (Claude Code, Codex), a brief is pulled as a folder:
 
 ```
 <brief-slug>/
-  article.md                  checked in to GrowthX at the end of each turn you edit it
+  article.md                  pushed to GrowthX at the end of each turn you edit it
   brief.md                    title, keyword, intent, direction, outline, coverage
   research/                   00-drafting.md (the research report), then one file per follow-up
   context/                    company-overview.md, product-features.md, competitors.md, personas/
   writing/                    guidelines.md, trusted-facts.md, voice-samples.md
-  .growthx/state.json         record, hash and base per file, upload link, last check-in
+  .growthx/state.json         record, hash and base per file, upload link, last push
 ```
 
-**Check out before showing the article.** The only local copy of an article is the checked-out `article.md`. Check out (steps 1 to 3 below) when an outline, draft or rewrite run finishes, and before you read or edit the article when no folder here holds the brief. To show the person the article, name its path. Never write text from `show_page_brief` or `show_document` to a file: it never checks back in.
+**Pull before showing the article.** The only local copy of an article is the pulled `article.md`. Pull (steps 1 to 3 below) when an outline, draft or rewrite run finishes, and before you read or edit the article when no folder here holds the brief. To show the person the article, name its path. Never write text from `show_page_brief` or `show_document` to a file: it never pushes back.
 
 `context/` and `writing/` are what GrowthX drafts from, so read them before writing. Edits to them stay local: Context changes go through the `context-update-documents` skill, a correction that should last through the `writing-teach-rules` skill.
 
-### Check out
+### Pull
 
 Scripts: `${CLAUDE_SKILL_DIR}` is this skill's folder, the one that holds this SKILL.md and `scripts/`. Claude Code fills it in; elsewhere, put that folder's path in its place.
 
-1. Call `check_out_page_brief` with `page_brief_id`. Add `add: ["persona:<id>", "competitor:<id>", "context:ecosystem_map", "context:ideal_customer_profile"]` for files the work needs beyond the default ten.
-2. Save the tool's whole JSON result, unchanged, to `<brief-slug>/.growthx/checkout.json` (create the folder; use the result's `folder` when it has one).
-3. Run `node ${CLAUDE_SKILL_DIR}/scripts/growthx-pull.mjs <brief-slug> --tool check_out_page_brief --record-id <page_brief_id>` from the folder that holds `<brief-slug>/`.
+1. Call `pull_page_brief` with `page_brief_id`. Add `add: ["persona:<id>", "competitor:<id>", "context:ecosystem_map", "context:ideal_customer_profile"]` for files the work needs beyond the default ten.
+2. Save the tool's whole JSON result, unchanged, to `<brief-slug>/.growthx/pull.json` (create the folder; use the result's `folder` when it has one).
+3. Run `node ${CLAUDE_SKILL_DIR}/scripts/growthx-pull.mjs <brief-slug> --tool pull_page_brief --record-id <page_brief_id>` from the folder that holds `<brief-slug>/`.
 4. Tell the person what's there and what the open step is, ending with "Open it in GrowthX: <app_url>".
 
-The script downloads each file it doesn't already hold at that hash and keeps any `article.md` with edits not checked in. Check out after a long run (outline, draft, rewrite) finishes, not before it starts, so the links are minted when editing begins. Pull again at the start of a session; only what changed in GrowthX is replaced. Pulling again always means steps 1 to 3: a successful pull deletes `checkout.json`, and only a new check-out lists new files such as a research follow-up.
+The script downloads each file it doesn't already hold at that hash and keeps any `article.md` with edits not pushed. Pull after a long run (outline, draft, rewrite) finishes, not before it starts, so the links are minted when editing begins. Pull again at the start of a session; only what changed in GrowthX is replaced. Pulling again always means steps 1 to 3: a successful pull deletes `pull.json`, and only a new pull lists new files such as a research follow-up.
 
 Links last 8 hours. Network access to os.growthx.ai is required; when the pull script says it can't reach GrowthX, tell the person the setting it names, and work through the MCP reads instead (below).
 
-### Check in
+### Push
 
-- At the start of each turn, run `node ${CLAUDE_SKILL_DIR}/scripts/growthx-checkin.mjs <brief-slug>`. It compares each editable file with the hash GrowthX last accepted and checks in what the person changed by hand.
-- At the end of a turn that edited `article.md`: in Claude Code, the plugin's hook checks it in once, however many edits the turn made. A clean check-in reaches the person, not you, so say what you changed and don't say it was checked in. When the check-in needs you (a preview, an expired link, a merged copy, a refusal, text that replaced GrowthX's or lost formatting), the turn continues with the script's message: do what the table below says for it, then end the turn. Everywhere else there is no hook, so run the check-in script yourself once your edits for the turn are done, before your last message.
-- Before a tool that reads the article in GrowthX in the same turn as your edits (a publish preview, a draft check, completing a review), run the check-in yourself first. The end-of-turn check-in comes after your last message, so without it GrowthX reads the text from before your edits.
+- At the start of each turn, run `node ${CLAUDE_SKILL_DIR}/scripts/growthx-push.mjs <brief-slug>`. It compares each editable file with the hash GrowthX last accepted and pushes what the person changed by hand.
+- At the end of a turn that edited `article.md`: in Claude Code, the plugin's hook pushes it once, however many edits the turn made. A clean push reaches the person, not you, so say what you changed and don't say it was pushed. When the push needs you (a preview, an expired link, a merged copy, a refusal, text that replaced GrowthX's or lost formatting), the turn continues with the script's message: do what the table below says for it, then end the turn. Everywhere else there is no hook, so run the push script yourself once your edits for the turn are done, before your last message.
+- Before a tool that reads the article in GrowthX in the same turn as your edits (a publish preview, a draft check, completing a review), run the push yourself first. The end-of-turn push comes after your last message, so without it GrowthX reads the text from before your edits.
 
-What the check-in script's exit code means, and what to do:
+What the push script's exit code means, and what to do:
 
 | Exit | Meaning                                                                                          | Do                                                                                                                                                                                                                                                                                           |
 | ---- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Checked in, or nothing to check in                                                               | Relay the response line when there is one. A merged answer rewrote `article.md`: read it again before the next edit.                                                                                                                                                                         |
-| 10   | The upload link expired; `.growthx/renew.json` names the tool, record and base                   | Renew without asking the person: call the tool it names with the record id and `base_version_id` set to its `base_version`, save the whole result to `.growthx/checkout.json`, run the pull script with `--renew`, then the check-in again. The script's message spells out the exact calls. |
-| 11   | GrowthX kept sections changed there since the base, while `article.md` changed during the upload | Open `.growthx/merged/article.md`, carry the GrowthX sections the response names into `article.md`, keep the person's newer text, delete the merged copy, then check in again.                                                                                                               |
-| 12   | The renewed link expired too                                                                     | Tell the person the message's first line, for example: "This upload link has expired. Check the brief out again with check_out_page_brief; article.md in your folder is kept." Don't renew again until they ask. When they do, renew on the saved base as for exit 10 (the message spells out the calls); a plain check-out keeps the expired link, so every check-in exits 12 again. |
-| 13   | GrowthX answered a preview; nothing changed                                                     | Show the person the preview and ask whether to apply it. Only on their yes in this conversation, run the check-in again for that file with `--confirm`, as the message says. The script never confirms on its own, and a file edited since the preview previews again. |
-| 1    | GrowthX refused it, couldn't be reached, or answered without the next upload link                | Say what the message says. `document_locked`: someone is editing the article in GrowthX; ask before taking over. Unreachable: check in on the next turn.                                                                                                                                     |
+| 0    | Pushed, or nothing to push                                                               | Relay the response line when there is one. A merged answer rewrote `article.md`: read it again before the next edit.                                                                                                                                                                         |
+| 10   | The upload link expired; `.growthx/renew.json` names the tool, record and base                   | Renew without asking the person: call the tool it names with the record id and `base_version_id` set to its `base_version`, save the whole result to `.growthx/pull.json`, run the pull script with `--renew`, then the push again. The script's message spells out the exact calls. |
+| 11   | GrowthX kept sections changed there since the base, while `article.md` changed during the upload | Open `.growthx/merged/article.md`, carry the GrowthX sections the response names into `article.md`, keep the person's newer text, delete the merged copy, then push again.                                                                                                               |
+| 12   | The renewed link expired too                                                                     | Tell the person the message's first line, for example: "This upload link has expired. Pull the brief again with pull_page_brief; article.md in your folder is kept." Don't renew again until they ask. When they do, renew on the saved base as for exit 10 (the message spells out the calls); a plain pull keeps the expired link, so every push exits 12 again. |
+| 13   | GrowthX answered a preview; nothing changed                                                     | Show the person the preview and ask whether to apply it. Only on their yes in this conversation, run the push again for that file with `--confirm`, as the message says. The script never confirms on its own, and a file edited since the preview previews again. |
+| 1    | GrowthX refused it, couldn't be reached, or answered without the next upload link                | Say what the message says. `document_locked`: someone is editing the article in GrowthX; ask before taking over. Unreachable: push on the next turn.                                                                                                                                     |
 
-When a check-in reports a section that "had changed in GrowthX since your last pull", say which one and that its earlier text is saved as the version "Replaced by Claude". When it reports formatting removed, say which section lost what; the other sections keep their formatting.
+When a push reports a section that "had changed in GrowthX since your last pull", say which one and that its earlier text is saved as the version "Replaced by Claude". When it reports formatting removed, say which section lost what; the other sections keep their formatting.
 
 ### Without the folder
 
@@ -70,9 +70,9 @@ Only where you can't run commands on the person's files, or the pull script can'
 
 **Outline and coverage.** `generate_page_brief_outline` starts the outline (a run handle). `run_page_brief_coverage_analysis` scores how much of the brief's questions the outline covers; `show_page_brief_coverage` reads the result; `auto_improve_page_brief_coverage` raises it. Pull again when a run finishes, or read the outline with `show_page_brief` (`include: outline`).
 
-**Draft.** Before writing, read `writing/guidelines.md` (the Voice Brief and the sections of the Learned Rules you are writing), `writing/trusted-facts.md` and `research/`. `generate_page_brief_article` writes the draft in GrowthX (about an hour; a run handle). To write the draft yourself, write `article.md`; it checks in with the turn like any edit.
+**Draft.** Before writing, read `writing/guidelines.md` (the Voice Brief and the sections of the Learned Rules you are writing), `writing/trusted-facts.md` and `research/`. `generate_page_brief_article` writes the draft in GrowthX (about an hour; a run handle). To write the draft yourself, write `article.md`; it pushes with the turn like any edit.
 
-**Iterate.** The person edits `article.md` in code mode or comments on its lines, and tells you what to change. Edit the file; the turn's check-in (Check in, above) sends it and the open GrowthX editor reloads with the change. Name the section you changed and where its source is (a file in `research/`). When the change says how the workspace writes rather than fixing this piece, note it as a correction and send it with the others when the stretch of editing settles (`writing-teach-rules`); a template change is rare and usually structural.
+**Iterate.** The person edits `article.md` in code mode or comments on its lines, and tells you what to change. Edit the file; the turn's push (Push, above) sends it and the open GrowthX editor reloads with the change. Name the section you changed and where its source is (a file in `research/`). When the change says how the workspace writes rather than fixing this piece, note it as a correction and send it with the others when the stretch of editing settles (`writing-teach-rules`); a template change is rare and usually structural.
 
 **Review notes.** `list_page_brief_reviews` and `show_page_brief_review` read a reviewer's notes on the draft. Answer each note in the text, leave your own notes where a reviewer would with `create_page_brief_annotation`, and finish with `complete_page_brief_review` when the person agrees.
 

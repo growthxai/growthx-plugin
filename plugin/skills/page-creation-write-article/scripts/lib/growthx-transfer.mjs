@@ -1,15 +1,15 @@
-// Moves a checked-out GrowthX folder between GrowthX and the local disk: downloads the files a
-// check-out lists, and checks editable files back in through their upload links.
+// Moves a pulled GrowthX folder between GrowthX and the local disk: downloads the files a
+// pull lists, and pushes editable files back through their upload links.
 //
 // Every file has one URL; a download or an upload sends the file's token for it as
 // `Authorization: Bearer`. Tokens are secrets: they live in .growthx/state.json beside their URL,
 // travel only in that header, and never reach a message, a recovery command or renew.json.
 // .growthx/.gitignore keeps the folder's state out of a git repository.
 //
-// The script holds no MCP credentials. MCP stays the only way in: the skill calls the check-out
-// tool, saves its JSON result to .growthx/checkout.json, and runs `growthx-pull`. When an upload
+// The script holds no MCP credentials. MCP stays the only way in: the skill calls the pull
+// tool, saves its JSON result to .growthx/pull.json, and runs `growthx-pull`. When an upload
 // link has expired the script writes .growthx/renew.json and exits with EXIT.RENEW, so the skill
-// can renew the link through the same tool and run the check-in again.
+// can renew the link through the same tool and run the push again.
 //
 // No dependencies beyond Node 18 (global fetch).
 
@@ -41,19 +41,19 @@ const SCRIPTS_DIR = path.resolve(
   "..",
 );
 
-// What each check-out tool checks out, and the argument that names its record.
-const CHECK_OUT_TOOLS = {
-  check_out_page_brief: {
+// What each pull tool pulls, and the argument that names its record.
+const PULL_TOOLS = {
+  pull_page_brief: {
     recordType: "PageBrief",
     idArgument: "page_brief_id",
     noun: "the brief",
   },
-  check_out_document: {
+  pull_document: {
     recordType: "Editor::Document",
     idArgument: "document_id",
     noun: "the document",
   },
-  check_out_context: {
+  pull_context: {
     recordType: "Workspace",
     idArgument: "workspace",
     noun: "the Context",
@@ -72,7 +72,7 @@ function metaPaths(dir) {
     meta,
     state: path.join(meta, "state.json"),
     renew: path.join(meta, "renew.json"),
-    checkout: path.join(meta, "checkout.json"),
+    pull: path.join(meta, "pull.json"),
     locks,
     // One upload in flight per file; a pull takes it too while it replaces the file.
     fileLock: (rel) => path.join(locks, `${rel.replace(/[\\/]/g, "__")}.lock`),
@@ -144,10 +144,10 @@ function insideFolder(dir, rel) {
   return target;
 }
 
-// The folder's state holds tokens, so .growthx/ ignores itself: a folder checked out inside a git
+// The folder's state holds tokens, so .growthx/ ignores itself: a folder pulled inside a git
 // repository never commits them. A .gitignore already there keeps its lines; the files that carry
 // tokens are added after its last `!` line, since the last matching line wins.
-const TOKEN_FILES = ["state.json", "checkout.json", "renew.json"];
+const TOKEN_FILES = ["state.json", "pull.json", "renew.json"];
 
 function ignoreMetaInGit(dir) {
   const file = path.join(dir, META_DIR, ".gitignore");
@@ -165,14 +165,23 @@ function ignoreMetaInGit(dir) {
   fs.writeFileSync(file, `${existing}${existing.endsWith("\n") || !existing ? "" : "\n"}${missing.join("\n")}\n`);
 }
 
+// A folder pulled before pull and push saved the tool names they replaced.
+const RENAMED_TOOLS = {
+  check_out_page_brief: "pull_page_brief",
+  check_out_document: "pull_document",
+  check_out_context: "pull_context",
+};
+const currentTool = (tool) => RENAMED_TOOLS[tool] || tool;
+
 export function readState(dir) {
   const file = metaPaths(dir).state;
   if (!fs.existsSync(file)) {
     throw new Error(
-      `${dir} has no ${META_DIR}/state.json. Check the record out first.`,
+      `${dir} has no ${META_DIR}/state.json. Pull the record first.`,
     );
   }
-  return readJson(file);
+  const state = readJson(file);
+  return state.tool ? { ...state, tool: currentTool(state.tool) } : state;
 }
 
 function pidAlive(pid) {
@@ -231,8 +240,8 @@ async function withLock(lockFile, { waitMs, staleMs = STALE_LOCK_MS }, fn) {
   }
 }
 
-// Read-modify-write of state.json under a short lock, so two files checked in at once, or a
-// check-in and a pull, don't drop each other's links. `create` starts a folder's first state.json.
+// Read-modify-write of state.json under a short lock, so two files pushed at once, or a
+// push and a pull, don't drop each other's links. `create` starts a folder's first state.json.
 async function updateState(dir, mutate, { create = false } = {}) {
   const { locks, state } = metaPaths(dir);
   const result = await withLock(
@@ -259,8 +268,10 @@ function readRenewals(dir) {
   const file = metaPaths(dir).renew;
   if (!fs.existsSync(file)) return {};
   const json = readJson(file);
-  if (json.files) return json.files;
-  return json.path ? { [json.path]: json } : {};
+  const files = json.files || (json.path ? { [json.path]: json } : {});
+  return Object.fromEntries(
+    Object.entries(files).map(([rel, handoff]) => [rel, { ...handoff, tool: currentTool(handoff.tool) }]),
+  );
 }
 
 // Adds or removes one file's handoff under a lock, so two expirations keep both; the file goes
@@ -297,7 +308,7 @@ class RateLimited extends Error {
   }
 }
 
-// A request without a token: the check-out result was saved without one, or the folder predates
+// A request without a token: the pull result was saved without one, or the folder predates
 // tokens. Not the person's doing, and not an expired link.
 const TOKEN_REQUIRED = "GrowthX refused it without a token (token_required)";
 
@@ -347,12 +358,12 @@ async function fetchFile(url, token) {
   if (response.status === 429) throw new RateLimited(response);
   if (response.status === 401) {
     throw new Error(
-      `${TOKEN_REQUIRED}. Save the check-out tool's whole JSON result, unchanged, and pull again`,
+      `${TOKEN_REQUIRED}. Save the pull tool's whole JSON result, unchanged, and pull again`,
     );
   }
   if (response.status === 404) {
     throw new Error(
-      "the link has expired or access to it was removed; check out again",
+      "the link has expired or access to it was removed; pull again",
     );
   }
   if (!response.ok) throw new Error(`GrowthX answered ${response.status}`);
@@ -381,7 +392,7 @@ function errorOf(body) {
   };
 }
 
-// The check-in response without the long "Next upload link" line, which state.json keeps instead.
+// The push response without the long "Next upload link" line, which state.json keeps instead.
 function responseText(json) {
   const text = json?.text || json?.message || "";
   return text
@@ -410,9 +421,9 @@ function manifestEntries(manifest) {
         : entry,
     );
   }
-  if (manifest.url) return [manifest]; // one document's entry, from check_out_document
+  if (manifest.url) return [manifest]; // one document's entry, from pull_document
   throw new Error(
-    "The check-out result has no files. Save the check-out tool's whole JSON result.",
+    "The pull result has no files. Save the pull tool's whole JSON result.",
   );
 }
 
@@ -432,9 +443,9 @@ const isEditable = (entry) => Boolean(entry.upload_url || entry.base_version);
 // Which tool renews an editable file's link: a Context folder's files renew one document at a time.
 // A brief's article.md carries its document_id too, but renews through the brief.
 function renewalFor(entry, state) {
-  if (entry.document_id && state.tool === "check_out_context") {
+  if (entry.document_id && state.tool === "pull_context") {
     return {
-      tool: "check_out_document",
+      tool: "pull_document",
       record_type: "Editor::Document",
       record_id: entry.document_id,
     };
@@ -449,33 +460,33 @@ function renewalFor(entry, state) {
 // ---------------------------------------------------------------------------------------------
 // Pull
 
-// Downloads every file the check-out lists that the folder doesn't already hold at that hash, and
+// Downloads every file the pull lists that the folder doesn't already hold at that hash, and
 // records each file's hash, size, base and links in state.json. A file edited locally since the
 // last pull is kept, and so are its base and link, because the edit was made against that base.
 export async function pull(dir, options = {}) {
   const paths = metaPaths(dir);
-  const manifestFile = options.manifest || paths.checkout;
+  const manifestFile = options.manifest || paths.pull;
   if (!fs.existsSync(manifestFile)) {
     throw new Error(
-      `No check-out result at ${manifestFile}. Call ${options.tool || "the check-out tool"} and save its whole JSON result there first.`,
+      `No pull result at ${manifestFile}. Call ${options.tool || "the pull tool"} and save its whole JSON result there first.`,
     );
   }
   ignoreMetaInGit(dir);
   const manifest = readJson(manifestFile);
   if (options.renew) return renewLinks(dir, manifest, manifestFile);
-  // Which check-out this is: pulling the same result again is a retry, any other is fresh.
-  const checkoutSha = sha256(fs.readFileSync(manifestFile));
+  // Which pull this is: pulling the same result again is a retry, any other is fresh.
+  const pullSha = sha256(fs.readFileSync(manifestFile));
 
   const previous = fs.existsSync(paths.state) ? readJson(paths.state) : null;
-  const tool = options.tool || manifest.tool || previous?.tool;
-  if (!CHECK_OUT_TOOLS[tool]) {
+  const tool = options.tool || manifest.tool || currentTool(previous?.tool);
+  if (!PULL_TOOLS[tool]) {
     throw new Error(
-      `Pass --tool with the check-out tool that made this result (${Object.keys(CHECK_OUT_TOOLS).join(", ")}).`,
+      `Pass --tool with the pull tool that made this result (${Object.keys(PULL_TOOLS).join(", ")}).`,
     );
   }
   const header = {
     tool,
-    record_type: CHECK_OUT_TOOLS[tool].recordType,
+    record_type: PULL_TOOLS[tool].recordType,
     record_id:
       options.recordId || recordIdOf(manifest) || previous?.record_id || null,
     workspace: manifest.workspace || previous?.workspace || null,
@@ -503,7 +514,7 @@ export async function pull(dir, options = {}) {
       const changedThere = known && known.manifest_sha256 !== entry.sha256;
       report.kept.push(
         isEditable(entry)
-          ? `${rel} has edits that aren't checked in${changedThere ? " and changed in GrowthX too" : ""}; kept it. Check it in, then pull again.`
+          ? `${rel} has edits that aren't pushed${changedThere ? " and changed in GrowthX too" : ""}; kept it. Push it, then pull again.`
           : `${rel} was edited here; kept your copy (edits to it stay local).`,
       );
     };
@@ -512,7 +523,7 @@ export async function pull(dir, options = {}) {
       localSha !== entry.sha256 &&
       (!known || localSha !== known.sha256)
     ) {
-      // An editable file this folder never pulled has no upload link to check it in with.
+      // An editable file this folder never pulled has no upload link to push it with.
       if (isEditable(entry) && !known)
         report.conflicts.push(
           `${rel} was already here and isn't GrowthX's copy, so it was kept and isn't linked to GrowthX. ` +
@@ -523,20 +534,20 @@ export async function pull(dir, options = {}) {
     }
 
     // Unchanged here since a pull of the same text, and either a retry of that same result or a
-    // result older than the check-in that moved the file (it names the base the file was pulled
-    // from): nothing newer, and a check-in since must not be undone. A fresh check-out falls
+    // result older than the push that moved the file (it names the base the file was pulled
+    // from): nothing newer, and a push since must not be undone. A fresh pull falls
     // through and takes its links, and its text when GrowthX went back to what was first pulled.
     const olderResult =
       known?.pulled_base_version == null ||
       String(entry.base_version) === String(known.pulled_base_version);
-    // A check-in moved the base since that result was minted: its record is newer than anything
-    // the result holds, so the file keeps it, and an edit since stays an edit to check in.
+    // A push moved the base since that result was minted: its record is newer than anything
+    // the result holds, so the file keeps it, and an edit since stays an edit to push.
     if (
       local &&
       isEditable(entry) &&
       known &&
       String(known.base_version) !== String(entry.base_version) &&
-      (olderResult || known.checkout_sha256 === checkoutSha)
+      (olderResult || known.checkout_sha256 === pullSha)
     ) {
       if (localSha === known.sha256) report.unchanged.push(rel);
       else keep();
@@ -546,7 +557,7 @@ export async function pull(dir, options = {}) {
       local &&
       known?.manifest_sha256 === entry.sha256 &&
       localSha === known.sha256 &&
-      ((localSha !== entry.sha256 && olderResult) || known.checkout_sha256 === checkoutSha)
+      ((localSha !== entry.sha256 && olderResult) || known.checkout_sha256 === pullSha)
     ) {
       report.unchanged.push(rel);
       continue;
@@ -571,7 +582,7 @@ export async function pull(dir, options = {}) {
       sha256: sha256(bytes),
       bytes: bytes.length,
       manifest_sha256: entry.sha256,
-      checkout_sha256: checkoutSha,
+      checkout_sha256: pullSha,
       url: entry.url,
       token: entry.token,
       pulled_at: new Date().toISOString(),
@@ -600,11 +611,11 @@ export async function pull(dir, options = {}) {
     if (outcome === "edited") keep();
     else if (outcome === "checked_in")
       report.kept.push(
-        `${rel} was checked in during the pull; kept its new upload link. Pull again to refresh it.`,
+        `${rel} was pushed during the pull; kept its new upload link. Pull again to refresh it.`,
       );
     else if (outcome === "busy")
       report.kept.push(
-        `${rel} was still checking in, so the pull left it alone. Pull again to refresh it.`,
+        `${rel} was still pushing, so the pull left it alone. Pull again to refresh it.`,
       );
     else {
       report[bytes === local ? "unchanged" : "downloaded"].push(rel);
@@ -634,7 +645,7 @@ export async function pull(dir, options = {}) {
       ? [`The pull stopped: ${rateLimited.message.replace("try again", "pull again")}`]
       : []),
     ...(incomplete
-      ? [`The check-out result is kept in ${manifestFile}: pull again to retry.`]
+      ? [`The pull result is kept in ${manifestFile}: pull again to retry.`]
       : []),
   ];
   return {
@@ -645,10 +656,10 @@ export async function pull(dir, options = {}) {
 }
 
 // Replaces one file and its state.json record as one step, under the file's upload lock and the
-// state lock, so a check-in sees either the old file with its old record or the new pair. It
+// state lock, so a push sees either the old file with its old record or the new pair. It
 // changes nothing when the file or its record moved since the pull read them: a save during the
-// download is an edit ("edited"), a check-in that landed is newer than the check-out
-// ("checked_in"), and a check-in still running holds the file ("busy").
+// download is an edit ("edited"), a push that landed is newer than the pull
+// ("checked_in"), and a push still running holds the file ("busy").
 async function settle(dir, rel, { target, localSha, known, bytes, record, header }) {
   const locked = await withLock(
     metaPaths(dir).fileLock(rel),
@@ -691,15 +702,15 @@ async function download(entry, rel) {
     // Other files render live, so they may differ, and state.json records what arrived.
     if (!isEditable(entry) || sha256(bytes) === entry.sha256) return bytes;
     last = new Error(
-      `downloaded bytes don't match the check-out's sha256 for ${rel}`,
+      `downloaded bytes don't match the pull's sha256 for ${rel}`,
     );
   }
   throw last;
 }
 
-// After a 410: the skill renewed through the check-out tool with the saved base. Take the new
+// After a 410: the skill renewed through the pull tool with the saved base. Take the new
 // upload link for the expired file only; the local file is kept and nothing is downloaded.
-// It also recovers a renewal that failed (exit 12), once the person checks the record out again.
+// It also recovers a renewal that failed (exit 12), once the person pulls the record again.
 async function renewLinks(dir, manifest, manifestFile) {
   const renewals = readRenewals(dir);
   const pending = Object.values(renewals);
@@ -739,7 +750,7 @@ async function renewLinks(dir, manifest, manifestFile) {
       upload_token: entry.upload_token,
       url: entry.url || file.url,
       token: entry.token || file.token,
-      renewed: true, // one try: if this link expires too, the check-in exits RENEWAL_FAILED
+      renewed: true, // one try: if this link expires too, the push exits RENEWAL_FAILED
     });
   });
   await updateRenewals(dir, (files) => {
@@ -753,7 +764,7 @@ async function renewLinks(dir, manifest, manifestFile) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Check-in
+// Push
 
 const SEVERITY = [
   EXIT.OK,
@@ -764,14 +775,14 @@ const SEVERITY = [
   EXIT.RENEWAL_FAILED,
 ];
 
-// Checks in the named files, or every editable file whose bytes differ from what GrowthX last
+// Pushes the named files, or every editable file whose bytes differ from what GrowthX last
 // accepted. One upload in flight per file: a call for a file already uploading waits for it,
 // then uploads against the base that upload returned. `confirm` is the person's yes to one
 // file's preview, so it names that file.
-export async function checkIn(dir, options = {}) {
+export async function push(dir, options = {}) {
   if (options.confirm && !options.paths?.length) {
     throw new Error(
-      "--confirm needs the file the person agreed to: growthx-checkin.mjs <folder> <file> --confirm",
+      "--confirm needs the file the person agreed to: growthx-push.mjs <folder> <file> --confirm",
     );
   }
   const state = readState(dir);
@@ -783,7 +794,7 @@ export async function checkIn(dir, options = {}) {
       );
   const results = [];
   for (const rel of targets)
-    results.push({ path: rel, ...(await checkInFile(dir, rel, options)) });
+    results.push({ path: rel, ...(await pushFile(dir, rel, options)) });
   const code = results.reduce(
     (worst, r) =>
       SEVERITY.indexOf(r.code) > SEVERITY.indexOf(worst) ? r.code : worst,
@@ -792,11 +803,11 @@ export async function checkIn(dir, options = {}) {
   const spoken = results.filter((r) => !r.quiet);
   const message = spoken.length
     ? spoken.map((r) => r.message).join("\n")
-    : "Nothing to check in.";
+    : "Nothing to push.";
   return { code, message, results, quiet: spoken.length === 0 };
 }
 
-export async function checkInFile(dir, rel, options = {}) {
+export async function pushFile(dir, rel, options = {}) {
   const locked = await withLock(
     metaPaths(dir).fileLock(rel),
     { waitMs: options.waitMs ?? UPLOAD_WAIT_MS },
@@ -805,7 +816,7 @@ export async function checkInFile(dir, rel, options = {}) {
   if (!locked.acquired) {
     return {
       code: EXIT.ERROR,
-      message: `${rel}: another check-in is still running; it will be checked in on the next turn.`,
+      message: `${rel}: another push is still running; it will be pushed on the next turn.`,
     };
   }
   return locked.value;
@@ -847,14 +858,14 @@ async function uploadUnderLock(dir, rel, options) {
   if (!bytes)
     return {
       code: EXIT.ERROR,
-      message: `${rel} is missing from the folder; nothing was checked in.`,
+      message: `${rel} is missing from the folder; nothing was pushed.`,
     };
   const sent = sha256(bytes);
   if (sent === file.checked_in_sha256)
     return {
       code: EXIT.OK,
       quiet: true,
-      message: `${rel}: nothing new to check in.`,
+      message: `${rel}: nothing new to push.`,
     };
 
   // Confirm applies only the bytes the person saw previewed; anything else previews again.
@@ -887,15 +898,15 @@ async function uploadUnderLock(dir, rel, options) {
         dir,
         rel,
         "rate_limited",
-        `${new RateLimited(response).message} ${rel} is kept and will be checked in on the next turn.`,
+        `${new RateLimited(response).message} ${rel} is kept and will be pushed on the next turn.`,
       );
     if (response.status === 401)
       return refused(
         dir,
         rel,
         "token_required",
-        `${TOKEN_REQUIRED}: the folder holds no upload token for ${rel}, a fault in the saved check-out result, not in the file. ` +
-          `${rel} is kept. Tell the person the check-in failed; the next check-out's whole JSON result, saved unchanged, carries the token.`,
+        `${TOKEN_REQUIRED}: the folder holds no upload token for ${rel}, a fault in the saved pull result, not in the file. ` +
+          `${rel} is kept. Tell the person the push failed; the next pull's whole JSON result, saved unchanged, carries the token.`,
       );
 
     const { code, message } = errorOf(body);
@@ -917,21 +928,21 @@ async function uploadUnderLock(dir, rel, options) {
     });
     return {
       code: EXIT.ERROR,
-      message: `${rel} wasn't checked in (${code || `HTTP ${response.status}`}): ${message || "GrowthX refused the upload."}`,
+      message: `${rel} wasn't pushed (${code || `HTTP ${response.status}`}): ${message || "GrowthX refused the upload."}`,
       error_code: code,
     };
   }
 }
 
-// A check-in that GrowthX didn't take, for a reason other than the file's text: the file stays
-// pending and the next check-in sends it again.
+// A push that GrowthX didn't take, for a reason other than the file's text: the file stays
+// pending and the next push sends it again.
 async function refused(dir, rel, outcome, reason) {
   await updateState(dir, (s) => {
     s.last_check_in = { path: rel, at: new Date().toISOString(), outcome };
   });
   return {
     code: EXIT.ERROR,
-    message: `${rel} wasn't checked in: ${reason}`,
+    message: `${rel} wasn't pushed: ${reason}`,
     error_code: outcome,
   };
 }
@@ -964,7 +975,7 @@ function missingFromAnswer(json) {
 }
 
 // The upload may have landed, but without the next link and base nothing can be saved: state.json
-// keeps the old ones and the edit stays pending, so every check-in says so until one lands.
+// keeps the old ones and the edit stays pending, so every push says so until one lands.
 async function malformed(dir, rel, missing) {
   await updateState(dir, (s) => {
     s.last_check_in = {
@@ -976,8 +987,8 @@ async function malformed(dir, rel, missing) {
   return {
     code: EXIT.ERROR,
     message:
-      `GrowthX's answer to the check-in of ${rel} is missing ${missing.join(", ")}, so the folder still holds the previous upload link and base. ` +
-      `Tell the person the check-in of ${rel} didn't complete and may not be saved in GrowthX. The next check-in sends it again; if this repeats, check the record out again.`,
+      `GrowthX's answer to the push of ${rel} is missing ${missing.join(", ")}, so the folder still holds the previous upload link and base. ` +
+      `Tell the person the push of ${rel} didn't complete and may not be saved in GrowthX. The next push sends it again; if this repeats, pull the record again.`,
   };
 }
 
@@ -991,12 +1002,12 @@ async function previewed(dir, rel, sent, json) {
     code: EXIT.PREVIEW,
     message:
       `${responseText(json)}\nNothing changed in GrowthX. Show the person this preview and ask whether to apply it; ` +
-      `only on their yes in this conversation, run ${scriptCommand("growthx-checkin.mjs", dir, rel, "--confirm")}.`,
+      `only on their yes in this conversation, run ${scriptCommand("growthx-push.mjs", dir, rel, "--confirm")}.`,
   };
 }
 
 async function applied(dir, rel, bytes, sent, json) {
-  const text = responseText(json) || "Checked in.";
+  const text = responseText(json) || "Pushed.";
   const next = {
     upload_url: json.upload_url,
     upload_token: json.upload_token,
@@ -1028,7 +1039,7 @@ async function applied(dir, rel, bytes, sent, json) {
       });
       return {
         code: EXIT.HELD,
-        message: `${text}\nThe merged article couldn't be downloaded (${error.message}). Run the check-in again to finish; uploads of ${rel} wait until it does.`,
+        message: `${text}\nThe merged article couldn't be downloaded (${error.message}). Run the push again to finish; uploads of ${rel} wait until it does.`,
       };
     }
   }
@@ -1110,7 +1121,7 @@ function heldMessage(dir, rel) {
   return (
     `${rel} changed while it was uploading, so it was left as it is. GrowthX's merged version is in ${merged}. ` +
     `Carry the GrowthX sections from it into ${rel}, delete ${merged}, and check ${rel} in again: ` +
-    scriptCommand("growthx-checkin.mjs", dir, rel)
+    scriptCommand("growthx-push.mjs", dir, rel)
   );
 }
 
@@ -1123,7 +1134,7 @@ function held(dir, rel) {
 
 async function expired(dir, rel, file) {
   const state = readState(dir);
-  const renewal = file.renewal || renewalFor(file, state);
+  const renewal = file.renewal ? { ...file.renewal, tool: currentTool(file.renewal.tool) } : renewalFor(file, state);
   const handoff = {
     record_type: renewal.record_type,
     record_id: renewal.record_id,
@@ -1131,7 +1142,7 @@ async function expired(dir, rel, file) {
     base_version: file.base_version,
     tool: renewal.tool,
   };
-  // A renewed link that expired too: renew.json stays, marked, so check-ins stop retrying on
+  // A renewed link that expired too: renew.json stays, marked, so pushes stop retrying on
   // their own and the person's renewal still has the saved base to renew against.
   if (file.renewed) handoff.renewal_failed = true;
   await updateRenewals(dir, (files) => {
@@ -1151,19 +1162,19 @@ async function expired(dir, rel, file) {
 
 // The expired-link sentence: what the person reads only when the renewal itself fails.
 export function expiredSentence(tool, rel) {
-  const noun = CHECK_OUT_TOOLS[tool]?.noun || "the record";
-  return `This upload link has expired. Check ${noun} out again with ${tool}; ${rel} in your folder is kept.`;
+  const noun = PULL_TOOLS[tool]?.noun || "the record";
+  return `This upload link has expired. Pull ${noun} again with ${tool}; ${rel} in your folder is kept.`;
 }
 
 // The calls that renew a link on the saved base, so the local file stays the edit it is.
 function renewalSteps(dir, rel, handoff) {
-  const idArgument = CHECK_OUT_TOOLS[handoff.tool]?.idArgument || "id";
-  const checkout = path.join(dir, META_DIR, "checkout.json");
+  const idArgument = PULL_TOOLS[handoff.tool]?.idArgument || "id";
+  const pullFile = path.join(dir, META_DIR, "pull.json");
   return (
     `call ${handoff.tool} with ${idArgument}: "${handoff.record_id}" and base_version_id: "${handoff.base_version}", ` +
-    `save its whole JSON result to ${checkout}, ` +
+    `save its whole JSON result to ${pullFile}, ` +
     `run ${scriptCommand("growthx-pull.mjs", dir, "--renew")}, then ` +
-    `${scriptCommand("growthx-checkin.mjs", dir, rel)}.`
+    `${scriptCommand("growthx-push.mjs", dir, rel)}.`
   );
 }
 
@@ -1176,13 +1187,13 @@ function renewalNeeded(dir, rel, handoff) {
   };
 }
 
-// The first line is for the person; the rest is the recovery once they check the record out again.
+// The first line is for the person; the rest is the recovery once they pull the record again.
 function renewalFailed(dir, rel, handoff) {
   return {
     code: EXIT.RENEWAL_FAILED,
     message:
       `${expiredSentence(handoff.tool, rel)}\n` +
-      `Don't renew again until the person asks. When they check it out again, renew on the saved base so ${rel} is kept: ` +
+      `Don't renew again until the person asks. When they pull it again, renew on the saved base so ${rel} is kept: ` +
       renewalSteps(dir, rel, handoff),
   };
 }
@@ -1197,48 +1208,48 @@ async function unreachable(dir, rel, error) {
       };
     });
   } catch {
-    // state.json stays as it was; the next check-in compares hashes anyway
+    // state.json stays as it was; the next push compares hashes anyway
   }
   return {
     code: EXIT.ERROR,
-    message: `${rel} wasn't checked in. ${error.message} It will be checked in on the next turn.`,
+    message: `${rel} wasn't pushed. ${error.message} It will be pushed on the next turn.`,
   };
 }
 
 // ---------------------------------------------------------------------------------------------
-// The hook. After an edit or write to an article.md inside a checked-out folder (PostToolUse), it
+// The hook. After an edit or write to an article.md inside a pulled folder (PostToolUse), it
 // only notes the folder; when Claude's turn ends (Stop), it checks each noted article.md in once.
-// One check-in per turn instead of one per edit keeps a drafting session to a few versions.
+// One push per turn instead of one per edit keeps a drafting session to a few versions.
 
 export async function runHook(input, options = {}) {
-  if (input?.hook_event_name === "PostToolUse" && ARTICLE_READS.test(input?.tool_name ?? "")) return remindCheckOut(input);
+  if (input?.hook_event_name === "PostToolUse" && ARTICLE_READS.test(input?.tool_name ?? "")) return remindPull(input);
   const pending = path.join(
     options.pendingDir ?? path.join(os.tmpdir(), "growthx-pending"),
     String(input?.session_id || "session").replace(/[^\w-]/g, "_"),
   );
   return input?.hook_event_name === "Stop"
-    ? checkInPending(pending, input, options)
+    ? pushPending(pending, input, options)
     : notePending(pending, input);
 }
 
 // A connector read that returns a brief's article text, under whatever prefix the connector has.
 const ARTICLE_READS = /__(show_page_brief|show_document)$/;
 
-const CHECK_OUT_REMINDER =
-  "This text is for quoting in your reply; a file saved from it never checks back in to GrowthX. For a brief's " +
-  "article, give the person the checked-out article.md instead: check_out_page_brief, then the pull script " +
-  "(page-creation-write-article, Check out). For a Context document, check_out_context does the same.";
+const PULL_REMINDER =
+  "This text is for quoting in your reply; a file saved from it never pushes back to GrowthX. For a brief's " +
+  "article, give the person the pulled article.md instead: pull_page_brief, then the pull script " +
+  "(page-creation-write-article, Pull). For a Context document, pull_context does the same.";
 
-// After a read that returned text: unless a checked-out folder here already holds that brief or document,
+// After a read that returned text: unless a pulled folder here already holds that brief or document,
 // remind Claude that a file it writes from the read never syncs back. A section-map read returns no text.
-function remindCheckOut(input) {
+function remindPull(input) {
   const args = input.tool_input ?? {};
   const briefRead = input.tool_name.endsWith("__show_page_brief");
   if (briefRead && !(args.include ?? []).includes("article")) return null;
   if (!briefRead && args.section == null && !args.full) return null;
 
   // A folder holds the text only when its file is there: a failed pull leaves the state and no file.
-  const held = checkedOutStates(input.cwd || ".").some(({ dir, state }) =>
+  const held = pulledStates(input.cwd || ".").some(({ dir, state }) =>
     Object.entries(state.files ?? {}).some(([rel, file]) =>
       (briefRead
         ? rel === "article.md" && Boolean(state.record_id) && String(args.page_brief_id ?? "").endsWith(state.record_id)
@@ -1247,12 +1258,12 @@ function remindCheckOut(input) {
   );
   if (held) return null;
 
-  return { output: { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: CHECK_OUT_REMINDER } } };
+  return { output: { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: PULL_REMINDER } } };
 }
 
-// The state of every folder checked out in the working directory or one level below it, where a brief's
+// The state of every folder pulled in the working directory or one level below it, where a brief's
 // folder sits beside the work.
-function checkedOutStates(cwd) {
+function pulledStates(cwd) {
   let children = [];
   try {
     children = fs.readdirSync(cwd, { withFileTypes: true })
@@ -1284,7 +1295,7 @@ function notePending(pending, input) {
   return null;
 }
 
-async function checkInPending(pending, input, options) {
+async function pushPending(pending, input, options) {
   const noted = fs.existsSync(pending) ? fs.readdirSync(pending) : [];
   const reports = [];
   for (const name of noted) {
@@ -1295,26 +1306,26 @@ async function checkInPending(pending, input, options) {
 
     let result;
     try {
-      // Never confirm: a preview goes to the person, whose yes runs the check-in with --confirm.
-      result = await checkIn(dir, { ...options, confirm: false, paths: ["article.md"] });
+      // Never confirm: a preview goes to the person, whose yes runs the push with --confirm.
+      result = await push(dir, { ...options, confirm: false, paths: ["article.md"] });
     } catch (error) {
       result = {
         code: EXIT.ERROR,
-        message: `article.md wasn't checked in: ${error.message} Check it in on the next turn.`,
+        message: `article.md wasn't pushed: ${error.message} Push it on the next turn.`,
       };
     }
     if (!result.quiet) reports.push({ dir, ...result });
   }
   if (reports.length === 0) return null;
 
-  // A failed check-in, or a clean one with more to say than its first line (text that replaced
+  // A failed push, or a clean one with more to say than its first line (text that replaced
   // GrowthX's, lost formatting, a merged article.md), blocks the stop so Claude reads it and tells
   // the person; stop_hook_active means this turn already continued once, so it only reports.
   const forClaude = reports.filter((report) => report.code !== EXIT.OK || report.message.includes("\n"));
   const code = reports.find((report) => report.code !== EXIT.OK)?.code ?? EXIT.OK;
   if (forClaude.length > 0 && !input.stop_hook_active) {
     const reason = forClaude
-      .map((report) => `GrowthX check-in of ${path.join(report.dir, "article.md")}:\n${report.message}`)
+      .map((report) => `GrowthX push of ${path.join(report.dir, "article.md")}:\n${report.message}`)
       .join("\n\n");
     return { output: { decision: "block", reason }, code };
   }
