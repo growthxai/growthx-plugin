@@ -104,6 +104,9 @@ relay\.test
 \bcreate_workspace_website\b
 \bupdate_workspace_website\b
 \bdelete_workspace_website\b
+\blist_analysis_zones\b
+\bshow_analysis_zone\b
+\bshow_zone_summary\b
 \bcreate_analysis_zone\b
 \bupdate_analysis_zone\b
 \bdelete_analysis_zone\b
