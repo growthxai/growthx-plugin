@@ -119,8 +119,8 @@ relay\.test
 \bsubscribe_ai_visibility_segment\b
 \brefresh_ai_visibility_segment\b
 
-# Retired MCP tools: GrowthX removed the analysis zone tools on 2026-11-16 (atlas #6324), so a
-# skill that names one sends the reader after a tool that no longer exists. A staff-only refresh
+# Retired MCP tools: atlas #6324 removes the analysis zone tools, so a skill that names one
+# sends the reader after a tool that no longer exists. A staff-only refresh
 # does not regenerate this group.
 \blist_analysis_zones\b
 \bshow_analysis_zone\b
