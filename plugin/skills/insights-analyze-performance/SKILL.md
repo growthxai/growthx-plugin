@@ -21,7 +21,7 @@ Read the `growthx` skill's rules first. Every number comes from a tool; never es
 
 For "what did the pages GrowthX published do", use `growthx: published` with the dates on a site read or `list_pages`; each page row carries `growthx_published_at` and `growthx_page_brief_id`. For one page's before and after, `show_page_performance` with `compare_to: growthx_publish`.
 
-When you see pages with data outside the content program (`list_pages` with `part: other_pages`), say so. List the pages and suggest asking GrowthX to bring them into the program.
+On a whole-site question, check for pages with traffic outside the content program: `list_pages` with `part: other_pages` and `traffic: with_traffic`. When it returns pages, list them and suggest asking GrowthX to bring them into the program.
 
 ## Rules for the site reads
 
