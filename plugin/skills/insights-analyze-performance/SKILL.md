@@ -9,9 +9,9 @@ Read the `growthx` skill's rules first. Every number comes from a tool; never es
 
 ## Reads
 
-- Pages: `list_pages` (filter by `analysis_zone_id`, `grouping_id`, `topic_cluster_id`, `growthx` with `published_since` and `published_until`, traffic, health or coverage, and sort), `search_pages`, `show_page`, `show_page_content`, `show_page_health_audit`, `show_page_coverage`, `list_page_keywords`. The portfolio at a glance: `show_portfolio_summary`.
-- Analysis zones (the sections of the site GrowthX tracks): `list_analysis_zones`, `show_analysis_zone`, `show_zone_summary`.
-- One page slice: the site reads take the same zone, grouping, topic cluster and GrowthX arguments as `list_pages`, so "the Blog", "pages GrowthX published in Q3" and "the pricing grouping" are one argument, not a hand-built page list.
+- Pages: `list_pages` (filter by `watch_list_id`, `grouping_id`, `topic_cluster_id`, `growthx` with `published_since` and `published_until`, traffic, health or coverage, and sort), `search_pages`, `show_page`, `show_page_content`, `show_page_health_audit`, `show_page_coverage`, `list_page_keywords`. The portfolio at a glance: `show_portfolio_summary`.
+- Watch lists (saved page filters, the tabs on Pages Portfolio): `list_watch_lists`, `show_watch_list`, `show_watch_list_summary`.
+- One page slice: the site reads take the same watch list, grouping, topic cluster and GrowthX arguments as `list_pages`, so "the Blog", "pages GrowthX published in Q3" and "the pricing grouping" are one argument, not a hand-built page list.
 - Search Console: `show_gsc_site_traffic` for the site or a slice over a window against the period before, `list_gsc_keywords` (`brand` keeps branded or non-branded queries), `list_gsc_keyword_rankings`, `show_gsc_page_traffic` for one page.
 - Analytics: `show_ga4_site_traffic` (same slice and comparison), `list_ga4_source_traffic`, `list_ga4_referrer_traffic`, `list_traffic_by_channel`, `show_ga4_page_traffic`.
 - One page over time: `show_page_performance` for a page against a previous period (`compare_to`) or around a date (`compare_to: change_date` with `change_date`, or `compare_to: growthx_publish` for the day GrowthX published it). `show_page_traffic` and `show_estimated_page_traffic` still read a page's own series; `show_page_change_effects` still answers before and after.
@@ -21,7 +21,7 @@ Read the `growthx` skill's rules first. Every number comes from a tool; never es
 
 For "what did the pages GrowthX published do", use `growthx: published` with the dates on a site read or `list_pages`; each page row carries `growthx_published_at` and `growthx_page_brief_id`. For one page's before and after, `show_page_performance` with `compare_to: growthx_publish`.
 
-When you see pages with data outside every zone, say so: GrowthX doesn't track their content or health yet. List the pages and suggest asking GrowthX to add them to a zone.
+On a whole-site question, check for pages with traffic outside the content program: `list_pages` with `part: other_pages` and `traffic: with_traffic`. When it returns pages, list them and suggest asking GrowthX to bring them into the program.
 
 ## Rules for the site reads
 
@@ -30,4 +30,4 @@ When you see pages with data outside every zone, say so: GrowthX doesn't track t
 
 ## Answer shape
 
-Lead with the finding and its number, then the pages behind it with links, then the one action the numbers suggest (a rewrite, a zone to add, a report to create). Offer a Progress Report when the question is about GrowthX's work.
+Lead with the finding and its number, then the pages behind it with links, then the one action the numbers suggest (a rewrite, pages to bring into the program, a report to create). Offer a Progress Report when the question is about GrowthX's work.
