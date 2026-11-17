@@ -10,7 +10,7 @@ Read the `growthx` skill's rules first. Every number comes from a tool; never es
 ## Reads
 
 - Pages: `list_pages` (filter by `watch_list_id`, `grouping_id`, `topic_cluster_id`, `growthx` with `published_since` and `published_until`, traffic, health or coverage, and sort), `search_pages`, `show_page`, `show_page_content`, `show_page_health_audit`, `show_page_coverage`, `list_page_keywords`. The portfolio at a glance: `show_portfolio_summary`.
-- Watch lists (saved page filters, the tabs on Pages Portfolio): `list_watch_lists`, `show_watch_list`, `show_watch_list_summary`.
+- Watch lists (saved page filters, the tabs on Pages Portfolio): `list_watch_lists`, `show_watch_list`, `show_watch_list_summary`. The content GrowthX looks after, and the plan's limit: `show_content_program`.
 - One page slice: the site reads take the same watch list, grouping, topic cluster and GrowthX arguments as `list_pages`, so "the Blog", "pages GrowthX published in Q3" and "the pricing grouping" are one argument, not a hand-built page list.
 - Search Console: `show_gsc_site_traffic` for the site or a slice over a window against the period before, `list_gsc_keywords` (`brand` keeps branded or non-branded queries), `list_gsc_keyword_rankings`, `show_gsc_page_traffic` for one page.
 - Analytics: `show_ga4_site_traffic` (same slice and comparison), `list_ga4_source_traffic`, `list_ga4_referrer_traffic`, `list_traffic_by_channel`, `show_ga4_page_traffic`.

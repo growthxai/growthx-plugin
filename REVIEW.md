@@ -6,7 +6,7 @@ The CI reviewer (`growthxai/ci-review-rb`) reads this file and the files it name
 
 Rule text here overrides the reviewer's default calibration for the named case; quote the line you apply.
 
-- A skill, the README, `plugin/openai.json` or a `.claude-plugin/` manifest names a staff-only tool, a client or person, a product internal (class names, infrastructure, model vendors, plans or phases) or states who is authorized: required.
+- A skill, the README, `plugin/openai.json` or a `.claude-plugin/` manifest names a staff-only tool, a client or person, a product internal (class names, infrastructure, model vendors, our build plans or phases; not a client's plan or its page limit) or states who is authorized: required.
 - A skill write that applies without a preview, or a risky action confirmed without the person's yes in the conversation: required.
 - A change under `plugin/`, or to the root `.claude-plugin/marketplace.json`, with no `version` bump in `plugin/.claude-plugin/plugin.json`: required.
 - Anything added at the top of `plugin/` that claude.ai refuses to host, such as a `bin/` directory: required.

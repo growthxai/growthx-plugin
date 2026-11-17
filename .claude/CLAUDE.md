@@ -16,7 +16,7 @@ Writes: every write previews first and applies only on the person's yes. A risky
 
 Clients read every skill, and the repo goes public once listed. So a skill carries:
 
-- No product internals: class names, infrastructure, model vendors, internal processes, plan or phase talk.
+- No product internals: class names, infrastructure, model vendors, internal processes, or our build plans and phases. A client's plan and its page limit are product terms the client sees in GrowthX ("Your plan", "Raise your limit"), so a skill may name them.
 - No staff-only tools, and no statement about who is authorized. Authorization is the server's: a tool missing from a person's catalog is not there. Phrase an optional tool as "when X is available" only if a client can have it.
 - No client or person names in examples. Use Acme.
 - Public product terms only: GrowthX, Learned Rules, Voice Brief.

@@ -1,7 +1,7 @@
 {
   "name": "growthx",
   "displayName": "GrowthX",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "GrowthX for Claude: write and edit briefs and articles, check drafts against the workspace's Learned Rules, keep the Context current, plan the strategy, analyze the site and read reports, through the GrowthX connector.",
   "author": {
     "name": "GrowthX",

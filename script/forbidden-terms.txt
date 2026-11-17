@@ -104,14 +104,6 @@ relay\.test
 \bcreate_workspace_website\b
 \bupdate_workspace_website\b
 \bdelete_workspace_website\b
-\bcreate_analysis_zone\b
-\bupdate_analysis_zone\b
-\bdelete_analysis_zone\b
-\bpause_analysis_zone\b
-\bresume_analysis_zone\b
-\bset_analysis_zone_ai_visibility\b
-\brun_analysis_zone\b
-\bstop_analysis_zone_run\b
 \bcreate_workspace_sitemap\b
 \bupdate_workspace_sitemap\b
 \bsync_workspace_sitemap\b
@@ -126,3 +118,18 @@ relay\.test
 \bsync_website_connector\b
 \bsubscribe_ai_visibility_segment\b
 \brefresh_ai_visibility_segment\b
+
+# Retired MCP tools: atlas #6324 removes the analysis zone tools, so a skill that names one
+# sends the reader after a tool that no longer exists. A staff-only refresh
+# does not regenerate this group.
+\blist_analysis_zones\b
+\bshow_analysis_zone\b
+\bshow_zone_summary\b
+\bcreate_analysis_zone\b
+\bupdate_analysis_zone\b
+\bdelete_analysis_zone\b
+\bpause_analysis_zone\b
+\bresume_analysis_zone\b
+\bset_analysis_zone_ai_visibility\b
+\brun_analysis_zone\b
+\bstop_analysis_zone_run\b
