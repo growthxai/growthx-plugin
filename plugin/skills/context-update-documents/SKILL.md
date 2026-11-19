@@ -1,6 +1,6 @@
 ---
 name: context-update-documents
-description: 'Keeps GrowthX Context current: foundation documents (Company Overview, ICP), personas, competitors. Use for "update our ICP", "add a persona", "any new competitors?", "review our Context".'
+description: 'Keeps GrowthX Context current: foundation documents, categories, personas, competitors. Use for "update our ICP", "track a category", "add a persona", "any new competitors?", "review our Context".'
 ---
 
 # Update the Context: what steers every article
@@ -9,7 +9,8 @@ Read the `growthx` skill's rules first. A foundation document steers every artic
 
 ## Read
 
-- Foundation documents: `show_context_company_overview`, `show_context_product_features`, `show_context_ecosystem_map`, `show_context_ideal_customer_profile`.
+- Foundation documents: `show_context_company_overview`, `show_context_product_features`, `show_context_ideal_customer_profile`.
+- Categories, the buying categories the client competes in: `list_categories` (each with its relationship, the client's own strategic lanes in it and its competitors; the markets no category measures yet; open requests), `search_categories` to find one in the catalogue.
 - Personas: `list_context_personas`, `show_context_persona`.
 - Competitors: `list_context_competitors`, `show_context_competitor` (its brief runs long; read it only when the work compares against that competitor).
 - The writing voice: `show_context_writing_guidelines`. The Voice Brief is edited in GrowthX: give the person the `voice_brief_app_url` it returns.
@@ -30,8 +31,9 @@ Pick the route by the size of the change:
 
 - A review, or a change across several documents: pull the Context folder. `pull_context` pulls `<workspace>-context/` (foundation documents, `personas/`, `competitors.md`, competitor briefs on request through `competitor_ids`). Save its whole JSON result to `<folder>/.growthx/pull.json` and run `node ${CLAUDE_PLUGIN_ROOT}/skills/page-creation-write-article/scripts/growthx-pull.mjs <folder> --tool pull_context`. Grep across personas, diff two competitor briefs, edit in place. Context files are not pushed after each edit: show the person what changed, then push one file with `node ${CLAUDE_PLUGIN_ROOT}/skills/page-creation-write-article/scripts/growthx-push.mjs <folder> <file>` only after they agree. A foundation document answers a preview (exit 13) naming the sections that would change; show it, ask, and push again with `--confirm` only on the person's yes in this conversation. The script never adds `--confirm` itself. An expired link (exit 10) renews one document through `pull_document` with the saved `base_version`, as the script's message says. `${CLAUDE_PLUGIN_ROOT}` is the plugin's folder, two levels above this SKILL.md, and the scripts belong to the `page-creation-write-article` skill; Claude Code fills it in, elsewhere put that folder's path in its place.
 
-- A whole document, to create or replace it: `update_context_company_overview`, `update_context_product_features`, `update_context_ecosystem_map`, `update_context_ideal_customer_profile`. Read it first, keep what the person did not ask to change word for word, preview, and confirm on their yes.
+- A whole document, to create or replace it: `update_context_company_overview`, `update_context_product_features`, `update_context_ideal_customer_profile`. Read it first, keep what the person did not ask to change word for word, preview, and confirm on their yes.
 
+- Categories: `add_category` tracks one `search_categories` found; `update_category` moves it to another relationship, removes it, renames or describes a strategic lane by its `description_id`, or adds or removes a company; `request_category` asks the GrowthX team for one the catalogue lacks, with at least 3 companies as websites and the ids search showed as `turned_down`. Each previews first: show it and confirm on the person's yes.
 - Personas: `create_context_persona`, `update_context_persona`, `delete_context_persona`. A deletion is risky: show its preview and wait for the person's yes in this conversation before `confirm: true`.
 - Competitors: `create_context_competitor` with its domain, `update_context_competitor`, `archive_context_competitor` and `restore_context_competitor`. Suggestions: `list_context_competitors` with stage `suggested`; accept one with `create_context_competitor` and its domain, dismiss one with `archive_context_competitor`. An archive is risky: show its preview and wait for the person's yes in this conversation before `confirm: true`, even when they asked to archive it earlier.
 - Regenerate: `run_context_agent` regenerates a Context document; follow the run handle it returns.
