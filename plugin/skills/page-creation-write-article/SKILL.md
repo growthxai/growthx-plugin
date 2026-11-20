@@ -34,7 +34,7 @@ Where you can run commands on the person's files (Claude Code, Codex), a brief i
 
 Scripts: `${CLAUDE_SKILL_DIR}` is this skill's folder, the one that holds this SKILL.md and `scripts/`. Claude Code fills it in; elsewhere, put that folder's path in its place.
 
-1. Call `pull_page_brief` with `page_brief_id`. Add `add: ["persona:<id>", "competitor:<id>", "context:ecosystem_map", "context:ideal_customer_profile"]` for files the work needs beyond the default ten.
+1. Call `pull_page_brief` with `page_brief_id`. Add `add: ["persona:<id>", "competitor:<id>", "context:ideal_customer_profile"]` for files the work needs beyond the default ten.
 2. Save the tool's whole JSON result, unchanged, to `<brief-slug>/.growthx/pull.json` (create the folder; use the result's `folder` when it has one).
 3. Run `node ${CLAUDE_SKILL_DIR}/scripts/growthx-pull.mjs <brief-slug> --tool pull_page_brief --record-id <page_brief_id>` from the folder that holds `<brief-slug>/`.
 4. Tell the person what's there and what the open step is, ending with "Open it in GrowthX: <app_url>".
