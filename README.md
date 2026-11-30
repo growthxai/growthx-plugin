@@ -82,10 +82,12 @@ Before submitting, these pages must answer 200 on HTTPS: https://growthx.ai (web
 | `writing-teach-rules` | Corrections that should become Learned Rules, and what they became |
 | `context-update-documents` | Foundation documents, personas, competitors |
 | `strategy-plan-content` | The map, the queue, clusters, taxonomy, the send to production |
-| `insights-analyze-performance` | Search Console, Analytics, AI traffic and visibility, pages, health, cannibalization |
+| `insights-analyze-performance` | Search Console, Analytics, AI traffic, pages, health, cannibalization |
+| `insights-analyze-ai-engines` | How AI engines name, rate and cite the company: Categories, Visibility, Perception, Sources, tracked questions |
+| `insights-compare-competitors` | One competitor across search and AI engines |
 | `insights-create-report` | List, create, read, update and share reports |
 
-Skill names follow `<area>-<verb>-<object>`, where the area is the GrowthX product area the skill acts on.
+Skill names follow `<area>-<verb>-<object>`, where the area is the GrowthX main-menu area the skill acts on.
 
 Each skill's description carries the asks that start it, so people ask in their own words; `/growthx:page-creation-write-article` and the others are shortcuts. A tool that isn't in a person's tool list isn't available to them; the skills say what to do instead.
 
