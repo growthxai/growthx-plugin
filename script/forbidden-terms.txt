@@ -133,3 +133,13 @@ relay\.test
 \bset_analysis_zone_ai_visibility\b
 \brun_analysis_zone\b
 \bstop_analysis_zone_run\b
+
+# Retired MCP tools and error code: the AEO rename gives the AI engine reads new names with no
+# aliases (list_insights_categories, show_ai_visibility, show_ai_perception,
+# show_ai_answer_sources, aeo_not_open), so a skill that names an old one sends the reader
+# after a tool or code that no longer exists.
+\blist_ai_visibility_categories\b
+\bshow_ai_visibility_category\b
+\bshow_ai_visibility_perception\b
+\bshow_ai_visibility_sources\b
+\bai_visibility_not_open\b
