@@ -1,6 +1,6 @@
 ---
 name: insights-analyze-performance
-description: Analyzes how a GrowthX site and any of its pages perform in search, Analytics and AI answers. Use for "what did our blog do last month", "which pages lost clicks", "how is our AI visibility".
+description: Analyzes how a GrowthX site and its pages perform in search and Analytics, AI traffic included. Use for "what did our blog do last month", "which pages lost clicks", "AI traffic last month".
 ---
 
 # Analyze performance: the site and its pages
@@ -15,8 +15,8 @@ Read the `growthx` skill's rules first. Every number comes from a tool; never es
 - Search Console: `show_gsc_site_traffic` for the site or a slice over a window against the period before, `list_gsc_keywords` (`brand` keeps branded or non-branded queries), `list_gsc_keyword_rankings`, `show_gsc_page_traffic` for one page.
 - Analytics: `show_ga4_site_traffic` (same slice and comparison), `list_ga4_source_traffic`, `list_ga4_referrer_traffic`, `list_traffic_by_channel`, `show_ga4_page_traffic`.
 - One page over time: `show_page_performance` for a page against a previous period (`compare_to`) or around a date (`compare_to: change_date` with `change_date`, or `compare_to: growthx_publish` for the day GrowthX published it). `show_page_traffic` and `show_estimated_page_traffic` still read a page's own series; `show_page_change_effects` still answers before and after.
-- Market: `list_keyword_gap` for keywords other sites win that this one doesn't, `show_domain_overview` for the website against its competitors, `show_insights_summary` for the Insights home in one read. `track_context_competitor` and `untrack_context_competitor` star and unstar a competitor there; `list_context_competitors` with `tracked: true` lists the starred ones.
-- AI: `list_ai_traffic` for visits from AI assistants. `list_ai_visibility_categories` for how often AI engines name the company in each Category, then `show_ai_visibility_category` for one; `show_ai_visibility_perception` for how they score it against its competitors; `show_ai_visibility_sources` for the sites and pages they cite; `list_tracked_questions` for whether they cite its pages on the questions it tracks, then `show_tracked_question` for one. `show_page_ai_visibility` for one page.
+- Market: `show_insights_summary` for the Insights home in one read, `list_keyword_gap` for keywords other sites win that this one doesn't, `show_domain_overview` for the website against its competitors. One competitor across search and AI engines: the `insights-compare-competitors` skill.
+- AI traffic: `list_ai_traffic` for visits from AI engines. How engines name, rate and cite the company: the `insights-analyze-ai-engines` skill.
 - Problems: `list_page_insights`, `show_page_insights`, `list_cannibalization_candidates` (pages competing for the same queries).
 
 For "what did the pages GrowthX published do", use `growthx: published` with the dates on a site read or `list_pages`; each page row carries `growthx_published_at` and `growthx_page_brief_id`. For one page's before and after, `show_page_performance` with `compare_to: growthx_publish`.
