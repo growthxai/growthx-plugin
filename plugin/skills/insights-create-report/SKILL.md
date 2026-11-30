@@ -11,7 +11,7 @@ Read the `growthx` skill's rules first.
 
 - What exists: `list_reports`; which kinds can be made: `list_report_types`.
 - Create: `create_report` with the workspace, the report type, the website (`website_id`, from `list_workspace_websites`) and the period (`period_start_date` and its end). It answers a preview; confirm when the person asked for the report. For "what did GrowthX change", create a Progress Report with `scope_kind: growthx_pages` (only the pages GrowthX created or rewrote); `scope_kind: watch_list` with a `watch_list_id` (from `list_watch_lists`) scopes it to one watch list. It returns a run handle: follow it (`growthx` skill) and read the report when it says `done: true`. Reports take minutes to generate: say so and link the report.
-- Which kind: the SEO Overview for search, the AEO Overview for how AI engines name the company in each Category. A Progress Report carries an AI engines section beside Traffic and Search.
+- Which kind: the SEO Overview for search, the AEO Overview for how AI engines name the company in each Category. A Progress Report carries an AI engines section.
 - Read: `show_report` answers a section index first (a `version` reads an earlier one). Read the sections the question needs with `section`, one at a time; don't pull the whole report. Quote numbers as the report gives them, with its period.
 - Update: `update_report` (title, period, watch list, weekly recurrence).
 - Regenerate: send the person to the report's screen in GrowthX.

@@ -20,7 +20,7 @@ GrowthX runs a company's content program: the strategy map, briefs and articles,
 | Keep the Context current: "update our ICP", "review our personas", "any new competitors?" | `context-update-documents` | `show_context_*` |
 | Plan the strategy: "what should we write next", "which clusters are we weak in", "who beats us on pricing questions" | `strategy-plan-content` | `list_opportunity_queue`, `list_questions` |
 | Analyze performance: "what did our blog do last month", "which pages lost clicks", "how much traffic does ChatGPT send us" | `insights-analyze-performance` | `list_pages`, `show_gsc_site_traffic` |
-| See how AI engines treat the company: "do ChatGPT and Perplexity recommend us", "what do AI engines cite", "how do they rate us" | `insights-analyze-ai-engines` | `list_insights_categories` |
+| See how AI engines treat the company: "how is our AI visibility", "do ChatGPT and Perplexity recommend us", "what do AI engines cite", "how do they rate us" | `insights-analyze-ai-engines` | `list_insights_categories` |
 | Compare with one competitor: "how do we compare to Acme", "where does Acme outrank us", "do AI engines name Acme over us" | `insights-compare-competitors` | `list_context_competitors`, `list_keyword_gap` |
 | Report: "create a Progress Report", "what does the SEO Overview say", "share the report" | `insights-create-report` | `list_reports`, `create_report` |
 

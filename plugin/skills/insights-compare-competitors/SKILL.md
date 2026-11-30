@@ -20,11 +20,11 @@ Read the `growthx` skill's rules first. Every number comes from a tool; never es
 
 Per-engine rates and Perception scores cover the watch-list competitors only; for any other, `show_ai_visibility` gives at most its place among the 10 brands engines name most. When the competitor isn't on the watch list, say so, and offer to watch it with `mark_context_competitor_tracked` (preview, then confirm on the person's yes).
 
-1. `list_insights_categories`, then `show_ai_visibility` for each measured Category: the competitor's mention rate on each engine beside the company's.
+1. `list_insights_categories`, then `show_ai_visibility` for the Categories the person names, or the ones with the most answers: the competitor's mention rate on each engine beside the company's.
 2. `show_ai_perception` with the same slug: its scores beside the company's on Value, Performance, Trust, Risk and Ease.
-3. `show_ai_answer_sources` with `scope: category`: whether engines cite its domain, and how often the answers that cite it name the company.
+3. `show_ai_answer_sources` with `scope: category` and `types: [competitor]`: whether engines cite its domain, and how often the answers that cite it name the company.
 
-A refusal with `aeo_not_open` means AEO isn't open for this workspace yet: give the search side and say the AI side isn't available here.
+A refusal with `aeo_not_open` means AEO isn't open for this workspace yet: give the search side, and the AI side from `list_ai_visibility_segments` when it is available.
 
 ## Answer shape
 
