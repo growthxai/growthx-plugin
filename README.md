@@ -82,6 +82,7 @@ Before submitting, these pages must answer 200 on HTTPS: https://growthx.ai (web
 | `writing-teach-rules` | Corrections that should become Learned Rules, and what they became |
 | `context-update-documents` | Foundation documents, personas, competitors |
 | `strategy-plan-content` | The map, the queue, clusters, taxonomy, the send to production |
+| `strategy-audit-brief-keywords` | Checks existing brief keywords against page targets, Search Console and overlapping pages |
 | `insights-analyze-performance` | Search Console, Analytics, AI traffic and visibility, pages, health, cannibalization |
 | `insights-create-report` | List, create, read, update and share reports |
 

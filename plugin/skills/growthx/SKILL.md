@@ -19,6 +19,7 @@ GrowthX runs a company's content program: the strategy map, briefs and articles,
 | Make a style preference how we write: "we don't like X", "don't do X in our articles", "stop name-dropping", "always/never …", "remember this for next time", or after a run of edits | `writing-teach-rules` | `write_writing_rule`, `submit_writing_corrections` |
 | Keep the Context current: "update our ICP", "review our personas", "any new competitors?" | `context-update-documents` | `show_context_*` |
 | Plan the strategy: "what should we write next", "which clusters are we weak in", "who beats us on pricing questions" | `strategy-plan-content` | `list_opportunity_queue`, `list_questions` |
+| Audit the keyword on existing briefs: "vet our brief keywords", "does this brief overlap a page we have" | `strategy-audit-brief-keywords` | `list_page_briefs`, `show_page_brief` |
 | Analyze performance: "what did our blog do last month", "which pages lost clicks", "how is our AI visibility" | `insights-analyze-performance` | `list_pages`, `show_gsc_site_traffic` |
 | Report: "create a Progress Report", "what does the SEO Overview say", "share the report" | `insights-create-report` | `list_reports`, `create_report` |
 
