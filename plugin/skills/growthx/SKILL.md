@@ -13,6 +13,7 @@ GrowthX runs a company's content program: the strategy map, briefs and articles,
 | --- | --- | --- |
 | Find the work or start from an idea: "show me the briefs I should work on", "I have an idea for a topic", "is there demand for this" | `page-creation-start-brief` | `list_page_briefs`, `list_questions` with `like` |
 | Work a brief to a published article: "open the brief on pilot pricing", "can I read the draft here", "show me the article", "write the draft", "let me edit it", "address the comments on the draft", "add sources", "add more detail", "add a chart", "publish it" | `page-creation-write-article` | `pull_page_brief`, `show_page_brief` |
+| Suggest internal links for an article: "what should this link to", "find internal links" | `pages-portfolio-suggest-internal-links` | `list_link_candidates` |
 | Rewrite a live page: "rewrite /pricing", "refresh this page" | `pages-portfolio-rewrite-page` | `show_page`, `create_page_rewrite_brief` |
 | Check a draft against the Learned Rules: "check this against our rules", "does this sound like us" | `writing-check-draft` | `run_toolbox_writing_check` |
 | Use the Toolbox outside a brief: "research this for my newsletter", "make a chart of this", "copy edit this post" | `toolbox-run-tool` | `run_toolbox_deep_research`, `run_toolbox_figure` |

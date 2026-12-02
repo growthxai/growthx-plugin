@@ -1,6 +1,6 @@
 {
   "name": "growthx",
-  "version": "0.4.3",
+  "version": "0.4.7",
   "description": "GrowthX for ChatGPT and Codex: write and edit briefs and articles, check drafts against the workspace's Learned Rules, keep the Context current, plan the strategy, analyze the site and read reports, through the GrowthX connector.",
   "author": {
     "name": "GrowthX",
