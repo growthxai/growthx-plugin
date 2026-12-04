@@ -4,7 +4,7 @@ The GrowthX plugin for Claude, ChatGPT and Codex. `plugin/` is the Claude plugin
 
 ## Skills
 
-Naming: `<area>-<verb>-<object>`. The area is a GrowthX product area, as `docs/product/areas/` in the atlas repo names them: `page-creation`, `pages-portfolio`, `strategy`, `context`, `writing`, `insights`, `toolbox`, `ai-visibility`, `workspace-admin`. Never a lifecycle phase, never a client. `growthx` is the one exception: the shared rules every skill reads first.
+Naming: `<area>-<verb>-<object>`. The area is a GrowthX main-menu area: `page-creation`, `pages-portfolio`, `strategy`, `context`, `writing`, `insights`, `toolbox`, `workspace-admin`. Never a lifecycle phase, never a client. `growthx` is the one exception: the shared rules every skill reads first.
 
 One job per skill.
 

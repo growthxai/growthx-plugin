@@ -19,7 +19,9 @@ GrowthX runs a company's content program: the strategy map, briefs and articles,
 | Make a style preference how we write: "we don't like X", "don't do X in our articles", "stop name-dropping", "always/never …", "remember this for next time", or after a run of edits | `writing-teach-rules` | `write_writing_rule`, `submit_writing_corrections` |
 | Keep the Context current: "update our ICP", "review our personas", "any new competitors?" | `context-update-documents` | `show_context_*` |
 | Plan the strategy: "what should we write next", "which clusters are we weak in", "who beats us on pricing questions" | `strategy-plan-content` | `list_opportunity_queue`, `list_questions` |
-| Analyze performance: "what did our blog do last month", "which pages lost clicks", "how is our AI visibility" | `insights-analyze-performance` | `list_pages`, `show_gsc_site_traffic` |
+| Analyze performance: "what did our blog do last month", "which pages lost clicks", "how much traffic does ChatGPT send us" | `insights-analyze-performance` | `list_pages`, `show_gsc_site_traffic` |
+| See how AI engines treat the company: "how is our AI visibility", "do ChatGPT and Perplexity recommend us", "what do AI engines cite", "how do they rate us" | `insights-analyze-ai-engines` | `list_insights_categories` |
+| Compare with one competitor: "how do we compare to Acme", "where does Acme outrank us", "do AI engines name Acme over us" | `insights-compare-competitors` | `list_context_competitors`, `list_keyword_gap` |
 | Report: "create a Progress Report", "what does the SEO Overview say", "share the report" | `insights-create-report` | `list_reports`, `create_report` |
 
 `/growthx:page-creation-write-article` and the other commands are shortcuts. People ask in their own words; match the words to the table.
