@@ -152,7 +152,7 @@ const runHook = (...args) => recorded(runHookRaw(...args));
 // One turn through the hook: an edit to the folder's article.md, then the turn's end.
 async function hookTurn(options = {}, stop = {}) {
   const pendingDir = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-pending-"));
-  await runHook({ hook_event_name: "PostToolUse", session_id: "turn", tool_input: { file_path: path.join(dir, "article.md") } }, { pendingDir });
+  await runHook({ hook_event_name: "PostToolUse", session_id: "turn", tool_name: "Edit", tool_input: { file_path: path.join(dir, "article.md") } }, { pendingDir });
   return runHook({ hook_event_name: "Stop", session_id: "turn", ...stop }, { ...options, pendingDir });
 }
 
@@ -1354,6 +1354,46 @@ test("replaying an older result never marks a local revert as pushed", async () 
 
 // --- the hook ------------------------------------------------------------------------------
 
+const bundledRead = (tool) => `mcp__plugin_growthx_growthx__${tool}`;
+const otherReads = [
+  "mcp__other__show_page_brief",
+  "mcp__other__show_document",
+  "mcp__claude_ai_GrowthOS_by_GrowthX__show_page_brief",
+  "mcp__growthx__show_document",
+  "mcp__plugin_other_growthx__show_document",
+  bundledRead("show_document_preview"),
+];
+
+test("the installed read matcher allows only the two bundled GrowthX reads", () => {
+  const config = JSON.parse(fs.readFileSync(new URL("../plugin/hooks/hooks.json", import.meta.url), "utf8"));
+  const matches = (tool) => config.hooks.PostToolUse.some(({ matcher }) => new RegExp(matcher).test(tool));
+
+  for (const tool of ["show_page_brief", "show_document"]) assert.equal(matches(bundledRead(tool)), true, tool);
+  for (const tool of otherReads) assert.equal(matches(tool), false, tool);
+  assert.equal(matches("Edit"), true);
+  assert.equal(matches("Write"), true);
+});
+
+test("the hook handler ignores other MCP tools without noting or uploading an article", async () => {
+  await pulledFolder();
+  const pendingDir = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-pending-"));
+  writeArticle(`${ARTICLE_V0}\nA1\n`);
+  for (const tool_name of otherReads) {
+    assert.equal(await runHook({
+      hook_event_name: "PostToolUse", session_id: "other", tool_name,
+      tool_input: {
+        page_brief_id: "another-brief", include: ["article"], document_id: "another-doc", full: true,
+        file_path: path.join(dir, "article.md"),
+      },
+      cwd: dir,
+    }, { pendingDir }), null, tool_name);
+  }
+
+  assert.deepEqual(fs.readdirSync(pendingDir), []);
+  assert.equal(await runHook({ hook_event_name: "Stop", session_id: "other" }, { pendingDir }), null);
+  assert.equal(uploads.length, 0);
+});
+
 test("the hook pushes an article.md edited several times once, when the turn ends", async () => {
   await pulledFolder();
   onUpload = () => applied(2);
@@ -1405,17 +1445,17 @@ test("the hook reminds Claude to pull after reading a brief's article with no fo
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-cwd-"));
   const read = (tool_name, tool_input) => runHook({ hook_event_name: "PostToolUse", tool_name, tool_input, cwd });
 
-  const reminded = await read("mcp__claude_ai_GrowthOS_by_GrowthX__show_page_brief", { page_brief_id: "brief-1", include: ["article"] });
+  const reminded = await read(bundledRead("show_page_brief"), { page_brief_id: "brief-1", include: ["article"] });
   assert.equal(reminded.output.hookSpecificOutput.hookEventName, "PostToolUse");
   assert.match(reminded.output.hookSpecificOutput.additionalContext, /pull_page_brief/);
 
-  assert.equal(await read("mcp__plugin_growthx_growthx__show_page_brief", { page_brief_id: "brief-1" }), null);
-  assert.equal(await read("mcp__plugin_growthx_growthx__show_document", { document_id: "doc-9" }), null);
+  assert.equal(await read(bundledRead("show_page_brief"), { page_brief_id: "brief-1" }), null);
+  assert.equal(await read(bundledRead("show_document"), { document_id: "doc-9" }), null);
   assert.match(
-    (await read("mcp__plugin_growthx_growthx__show_document", { document_id: "doc-9", full: true })).output.hookSpecificOutput.additionalContext,
+    (await read(bundledRead("show_document"), { document_id: "doc-9", full: true })).output.hookSpecificOutput.additionalContext,
     /pushes back/,
   );
-  assert.ok(await read("mcp__plugin_growthx_growthx__show_document", { document_id: "doc-9", section: "Intro" }));
+  assert.ok(await read(bundledRead("show_document"), { document_id: "doc-9", section: "Intro" }));
 });
 
 test("the hook stays quiet when a pulled folder here holds the brief or the document", async () => {
@@ -1425,16 +1465,16 @@ test("the hook stays quiet when a pulled folder here holds the brief or the docu
   const read = (tool_name, tool_input) =>
     runHook({ hook_event_name: "PostToolUse", tool_name, tool_input, cwd: path.dirname(dir) });
 
-  assert.equal(await read("mcp__x__show_page_brief", { page_brief_id: state.record_id, include: ["article"] }), null);
-  assert.equal(await read("mcp__x__show_page_brief", { page_brief_id: `gid://atlas/PageBrief/${state.record_id}`, include: ["article"] }), null);
+  assert.equal(await read(bundledRead("show_page_brief"), { page_brief_id: state.record_id, include: ["article"] }), null);
+  assert.equal(await read(bundledRead("show_page_brief"), { page_brief_id: `gid://atlas/PageBrief/${state.record_id}`, include: ["article"] }), null);
   assert.equal(documentId, "doc-1");
-  assert.equal(await read("mcp__x__show_document", { document_id: documentId, full: true }), null);
-  assert.ok(await read("mcp__x__show_page_brief", { page_brief_id: "another-brief", include: ["article"] }));
+  assert.equal(await read(bundledRead("show_document"), { document_id: documentId, full: true }), null);
+  assert.ok(await read(bundledRead("show_page_brief"), { page_brief_id: "another-brief", include: ["article"] }));
 
   // The folder itself as the working directory: its parent is the shared temp dir, where other tests' folders hold this brief.
   fs.rmSync(path.join(dir, "article.md"));
   const missing = await runHook({
-    hook_event_name: "PostToolUse", tool_name: "mcp__x__show_page_brief", tool_input: { page_brief_id: state.record_id, include: ["article"] }, cwd: dir,
+    hook_event_name: "PostToolUse", tool_name: bundledRead("show_page_brief"), tool_input: { page_brief_id: state.record_id, include: ["article"] }, cwd: dir,
   });
   assert.ok(missing, "a folder with no article.md holds nothing");
 });
@@ -1444,10 +1484,10 @@ test("the hook ignores other files, folders that aren't pulled, and other sessio
   const pendingDir = fs.mkdtempSync(path.join(os.tmpdir(), "growthx-pending-"));
   const loose = fs.mkdtempSync(path.join(os.tmpdir(), "loose-"));
   for (const file of [path.join(dir, "brief.md"), path.join(loose, "article.md")]) {
-    assert.equal(await runHook({ hook_event_name: "PostToolUse", session_id: "s1", tool_input: { file_path: file } }, { pendingDir }), null);
+    assert.equal(await runHook({ hook_event_name: "PostToolUse", session_id: "s1", tool_name: "Write", tool_input: { file_path: file } }, { pendingDir }), null);
   }
   writeArticle(`${ARTICLE_V0}\nA1\n`);
-  await runHook({ hook_event_name: "PostToolUse", session_id: "s2", tool_input: { file_path: path.join(dir, "article.md") } }, { pendingDir });
+  await runHook({ hook_event_name: "PostToolUse", session_id: "s2", tool_name: "Write", tool_input: { file_path: path.join(dir, "article.md") } }, { pendingDir });
 
   assert.equal(await runHook({ hook_event_name: "Stop", session_id: "s1" }, { pendingDir }), null);
   assert.equal(uploads.length, 0);

@@ -54,15 +54,15 @@ Connector. Every read and write goes to `https://os.growthx.ai/mcp` with your Gr
 Scripts. The `page-creation-write-article` skill runs two Node scripts from the plugin folder, with no dependencies beyond Node:
 
 - `growthx-pull.mjs` downloads a brief's files from `os.growthx.ai` into a working folder you choose.
-- `growthx-checkin.mjs` uploads `article.md` from that folder back to `os.growthx.ai`.
+- `growthx-push.mjs` uploads `article.md` from that folder back to `os.growthx.ai`.
 
 Hook. The plugin registers one hook script, `growthx-hook.mjs`, on three events:
 
 - After an Edit or Write: when the file is `article.md` in a working folder, it notes the folder. It reads nothing else and sends nothing.
-- After a read of a brief's article or a document through the connector: it reminds Claude to use the working folder, so a file saved from the read isn't mistaken for the synced one.
+- After a read of a brief's article or a document through the bundled GrowthX connector in Claude Code: it reminds Claude to use the working folder, so a file saved from the read isn't mistaken for the synced one. With a custom connector, follow the skill's pull steps directly.
 - When Claude's turn ends: it uploads each noted `article.md` to `os.growthx.ai` once. An upload that needs confirmation is shown to you and waits for your yes.
 
-Outside a working folder the hook exits without doing anything.
+The hook only queues files in a working folder. The read reminder does not upload anything.
 
 Files on your machine. A working folder holds the brief's files and a `.growthx/` folder with the sync state: file hashes, links and the per-file tokens GrowthX issued for them. `.growthx/` ignores itself in git, so the tokens are never committed. The hook also keeps a short-lived note of edited folders in the system's temporary directory.
 
