@@ -1,5 +1,5 @@
 {
-  "description": "Notes each edit to article.md in a pulled brief folder and pushes it to GrowthX once when Claude's turn ends, and reminds Claude to pull a brief when it reads the article any other way.",
+  "description": "Notes each edit to article.md in a pulled brief folder and pushes it to GrowthX once when Claude's turn ends, and reminds Claude to pull when the bundled GrowthX connector returns article or document text.",
   "hooks": {
     "PostToolUse": [
       {
@@ -13,7 +13,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*__show_page_brief$|mcp__.*__show_document$",
+        "matcher": "^mcp__plugin_growthx_growthx__(show_page_brief|show_document)$",
         "hooks": [
           {
             "type": "command",

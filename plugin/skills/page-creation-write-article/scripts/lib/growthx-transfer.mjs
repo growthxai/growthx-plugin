@@ -1222,18 +1222,20 @@ async function unreachable(dir, rel, error) {
 // One push per turn instead of one per edit keeps a drafting session to a few versions.
 
 export async function runHook(input, options = {}) {
-  if (input?.hook_event_name === "PostToolUse" && ARTICLE_READS.test(input?.tool_name ?? "")) return remindPull(input);
+  const event = input?.hook_event_name;
+  const tool = input?.tool_name;
+  if (event === "PostToolUse" && ARTICLE_READS.test(tool ?? "")) return remindPull(input);
+  if (event !== "Stop" && !(event === "PostToolUse" && (tool === "Edit" || tool === "Write"))) return null;
+
   const pending = path.join(
     options.pendingDir ?? path.join(os.tmpdir(), "growthx-pending"),
-    String(input?.session_id || "session").replace(/[^\w-]/g, "_"),
+    String(input.session_id || "session").replace(/[^\w-]/g, "_"),
   );
-  return input?.hook_event_name === "Stop"
-    ? pushPending(pending, input, options)
-    : notePending(pending, input);
+  return event === "Stop" ? pushPending(pending, input, options) : notePending(pending, input);
 }
 
-// A connector read that returns a brief's article text, under whatever prefix the connector has.
-const ARTICLE_READS = /__(show_page_brief|show_document)$/;
+// Match only reads from the bundled GrowthX server, as in hooks/hooks.json.
+const ARTICLE_READS = /^mcp__plugin_growthx_growthx__(show_page_brief|show_document)$/;
 
 const PULL_REMINDER =
   "This text is for quoting in your reply; a file saved from it never pushes back to GrowthX. For a brief's " +
