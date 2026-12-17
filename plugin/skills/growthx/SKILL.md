@@ -12,10 +12,10 @@ GrowthX runs a company's content program: the strategy map, briefs and articles,
 | The person wants to | Skill | Starts with |
 | --- | --- | --- |
 | Find the work or start from an idea: "show me the briefs I should work on", "I have an idea for a topic", "is there demand for this" | `page-creation-start-brief` | `list_page_briefs`, `list_questions` with `like` |
-| Work a brief to a published article: "open the brief on pilot pricing", "can I read the draft here", "show me the article", "write the draft", "let me edit it", "address the comments on the draft", "add sources", "add more detail", "add a chart", "publish it" | `page-creation-write-article` | `pull_page_brief`, `show_page_brief` |
+| Work a brief to a published article: "open the brief on pilot pricing", "can I read the draft here", "show me the article", "write the draft", "let me edit it", "address the comments on the draft", "add sources", "add more detail", "publish it" | `page-creation-write-article` | `pull_page_brief`, `show_page_brief` |
 | Rewrite a live page: "rewrite /pricing", "refresh this page" | `pages-portfolio-rewrite-page` | `show_page`, `create_page_rewrite_brief` |
 | Check a draft against the Learned Rules: "check this against our rules", "does this sound like us" | `writing-check-draft` | `run_toolbox_writing_check` |
-| Use the Toolbox outside a brief: "research this for my newsletter", "make a chart of this", "copy edit this post" | `toolbox-run-tool` | `run_toolbox_deep_research`, `run_toolbox_figure` |
+| Use the Toolbox outside a brief: "research this for my newsletter", "copy edit this post" | `toolbox-run-tool` | `run_toolbox_deep_research`, `run_toolbox_copy_editor` |
 | Make a style preference how we write: "we don't like X", "don't do X in our articles", "stop name-dropping", "always/never …", "remember this for next time", or after a run of edits | `writing-teach-rules` | `write_writing_rule`, `submit_writing_corrections` |
 | Keep the Context current: "update our ICP", "review our personas", "any new competitors?" | `context-update-documents` | `show_context_*` |
 | Plan the strategy: "what should we write next", "which clusters are we weak in", "who beats us on pricing questions" | `strategy-plan-content` | `list_opportunity_queue`, `list_questions` |

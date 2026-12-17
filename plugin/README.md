@@ -39,7 +39,7 @@ The plugin declares the GrowthX connector at `https://os.growthx.ai/mcp`. In Cla
 | `pages-portfolio-rewrite-page` | A rewrite of a live page, started as a new brief |
 | `writing-check-draft` | A draft checked against the workspace's Learned Rules |
 | `writing-teach-rules` | Style preferences and corrections turned into Learned Rules |
-| `toolbox-run-tool` | Research, a chart, a cover or a copy edit on a piece outside a brief |
+| `toolbox-run-tool` | Research or a copy edit on a piece outside a brief |
 | `context-update-documents` | Foundation documents, personas and competitors |
 | `strategy-plan-content` | The strategy map, the queue and the send to production |
 | `insights-analyze-performance` | Search Console, Analytics, AI traffic and visibility, page health |
