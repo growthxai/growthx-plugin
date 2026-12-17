@@ -76,10 +76,10 @@ Before submitting, these pages must answer 200 on HTTPS: https://growthx.ai (web
 | --- | --- |
 | `growthx` | Routes a request to its job; workspace, links back, run handles, risky previews, error codes |
 | `page-creation-start-brief` | The briefs to work on, and an idea turned into a brief after a demand check |
-| `page-creation-write-article` | A brief through its stages on its working folder: outline, draft, iterate, notes, follow-up research, figures, meta tags, publish |
+| `page-creation-write-article` | A brief through its stages on its working folder: outline, draft, iterate, notes, follow-up research, meta tags, publish |
 | `pages-portfolio-rewrite-page` | A rewrite of a live page, started as a new brief |
 | `writing-check-draft` | The check of a draft against the workspace's Learned Rules (`run_toolbox_writing_check`) |
-| `toolbox-run-tool` | The other Toolbox tools on a piece outside a brief: research, a chart, a cover, a copy edit |
+| `toolbox-run-tool` | The other Toolbox tools on a piece outside a brief: research or copy editing |
 | `writing-teach-rules` | Corrections that should become Learned Rules, and what they became |
 | `context-update-documents` | Foundation documents, personas, competitors |
 | `strategy-plan-content` | The map, the queue, clusters, taxonomy, the send to production |
