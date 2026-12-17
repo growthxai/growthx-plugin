@@ -59,7 +59,7 @@ Output: `dist/openai/growthx/` in the portable Agent Plugins layout (root `plugi
 
 Sources:
 
-- `plugin/.claude-plugin/plugin.json`: name, version, author, homepage, privacy policy URL, repository, license, keywords. Claude's directory reads `privacyPolicyUrl` from it; the support and terms URLs have no key there, so they live in `openai.json` and in `plugin/README.md`.
+- `plugin/.claude-plugin/plugin.json`: name, version, author, homepage, privacy policy URL, repository, license, keywords. Claude's directory reads `privacyPolicyUrl` and `supportUrl` from it. OpenAI listing metadata lives in `openai.json`.
 - `plugin/README.md`: what Claude's directory shows as the listing's description. It says what the plugin runs, sends and fetches; keep it current when the hook or the scripts change. The OpenAI package leaves it out.
 - `plugin/.mcp.json`: the server URL. The package declares it as `streamable-http` with OAuth through dynamic client registration.
 - `plugin/openai.json`: what only OpenAI reads: the package description, and `interface` (display name, subtitle, long description, category, starter prompts, brand color, icons, listing URLs). A value starting with `TODO` is left out with a warning.

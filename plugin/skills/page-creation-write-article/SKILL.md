@@ -1,6 +1,6 @@
 ---
 name: page-creation-write-article
-description: Works a GrowthX brief from outline to published article. Use for "open the brief", "can I read the draft", "write the draft", "edit the article", "back this claim up", "add a chart", "publish it".
+description: Works a GrowthX brief from outline to published article. Use for "open the brief", "can I read the draft", "write the draft", "edit the article", "back this claim up", "publish it".
 allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/*)
 ---
 
@@ -8,7 +8,7 @@ allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/*)
 
 Read the `growthx` skill's rules first (workspace, links, run handles, risky previews, error codes). This skill sequences the content tools; GrowthX does the work.
 
-The stages of a brief: outline and coverage, draft, iterate, figures and cover, meta tags, publish. `show_page_brief` says which stage a brief is at and what comes next.
+The stages of a brief: outline and coverage, draft, iterate, meta tags, publish. `show_page_brief` says which stage a brief is at and what comes next.
 
 Finding a brief, or turning an idea into one, is the `page-creation-start-brief` skill; a rewrite of a live page starts in the `pages-portfolio-rewrite-page` skill and comes back here as a brief.
 
@@ -89,7 +89,6 @@ Follow the handle with `show_toolbox_run`. When it's done, pull again: the follo
 
 **Check against the Learned Rules.** Hand over to the `writing-check-draft` skill with the brief's id; fix what it finds in `article.md`.
 
-**Figures and cover.** `run_toolbox_figure` makes a chart from data and sources in the workspace's figure style; it returns the image's public URL, which you place in `article.md` as Markdown. To pick between several figure options, send the person to the figure chooser in GrowthX instead. For the cover: `generate_page_brief_cover_images`, `list_page_brief_cover_images`, `pick_page_brief_cover_image`.
 
 **Meta tags.** `update_page_brief` with the meta title, meta description and slug. Say each one's length.
 

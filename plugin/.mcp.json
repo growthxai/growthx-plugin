@@ -2,7 +2,7 @@
   "mcpServers": {
     "growthx": {
       "type": "http",
-      "url": "https://os.growthx.ai/mcp"
+      "url": "https://os.growthx.ai/mcp/claude-plugin"
     }
   }
 }

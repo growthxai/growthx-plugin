@@ -27,7 +27,7 @@ In Claude Code:
 
 ## Sign in
 
-The plugin declares the GrowthX connector at `https://os.growthx.ai/mcp`. In Claude Code, sign in from `/mcp`. In the Claude app, add the GrowthX connector and sign in there. Sign-in is OAuth in the browser; the plugin holds no password and no API key.
+The plugin declares the GrowthX connector at `https://os.growthx.ai/mcp/claude-plugin`. In Claude Code, sign in from `/mcp`. In the Claude app, add the GrowthX connector and sign in there. Sign-in is OAuth in the browser; the plugin holds no password and no API key.
 
 ## Skills
 
@@ -39,7 +39,7 @@ The plugin declares the GrowthX connector at `https://os.growthx.ai/mcp`. In Cla
 | `pages-portfolio-rewrite-page` | A rewrite of a live page, started as a new brief |
 | `writing-check-draft` | A draft checked against the workspace's Learned Rules |
 | `writing-teach-rules` | Style preferences and corrections turned into Learned Rules |
-| `toolbox-run-tool` | Research, a chart, a cover or a copy edit on a piece outside a brief |
+| `toolbox-run-tool` | Research or a copy edit on a piece outside a brief |
 | `context-update-documents` | Foundation documents, personas and competitors |
 | `strategy-plan-content` | The strategy map, the queue and the send to production |
 | `insights-analyze-performance` | Search Console, Analytics, AI traffic and visibility, page health |
@@ -49,7 +49,7 @@ Changes that can't be undone, such as publishing live, show a preview first and 
 
 ## What the plugin runs, sends and fetches
 
-Connector. Every read and write goes to `https://os.growthx.ai/mcp` with your GrowthX sign-in. The plugin talks to no other service.
+Connector. Every read and write goes to `https://os.growthx.ai/mcp/claude-plugin` with your GrowthX sign-in. The plugin talks to no other service. This connector supports text workflows and does not generate standalone media.
 
 Scripts. The `page-creation-write-article` skill runs two Node scripts from the plugin folder, with no dependencies beyond Node:
 
